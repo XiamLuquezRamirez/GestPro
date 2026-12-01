@@ -3,6 +3,7 @@
 /public/build
 /public/hot
 /public/storage
+/public/informes_supervision/
 /storage/*.key
 /storage/pail
 /vendor

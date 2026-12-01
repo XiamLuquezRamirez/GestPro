@@ -16,4 +16,8 @@ return [
     // Un proceso está sin actualización si pasaron estos días o más desde su última actividad.
     'dias_sin_actualizacion' => (int) env('CONTRATACION_DIAS_SIN_ACTUALIZACION', 15),
 
+    // Un contrato en ejecución está sin informe de supervisión si pasaron estos días o más desde el
+    // último (o, sin informes, desde el acta de inicio o la fecha de inicio).
+    'dias_sin_informe' => (int) env('CONTRATACION_DIAS_SIN_INFORME', 30),
+
 ];

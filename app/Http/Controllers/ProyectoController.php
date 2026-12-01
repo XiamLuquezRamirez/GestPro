@@ -19,6 +19,20 @@ use Illuminate\Validation\ValidationException;
 
 class ProyectoController extends Controller
 {
+    /**
+     * Anexos y actas: `mimes` mira el contenido y `extensions` el nombre. El archivo se guarda en
+     * public/ con la extensión del cliente (en minúsculas): sin `extensions`, un archivo con
+     * contenido de PDF llamado x.html (o x.svg, o sin extensión) pasaría y quedaría servido como
+     * página.
+     */
+    private const REGLA_ARCHIVO = 'required|file|mimes:pdf,doc,docx,xls,xlsx,jpg,jpeg,png|extensions:pdf,doc,docx,xls,xlsx,jpg,jpeg,png|max:10240';
+
+    /** Una extensión no permitida responde igual que un tipo inválido (el mensaje de `mimes`). */
+    private static function mensajesArchivo(): array
+    {
+        return ['archivo.extensions' => __('validation.mimes')];
+    }
+
     public function proyectos()
     {
         $proyectos = $this->consultaProyectos()->get();
@@ -105,6 +119,8 @@ class ProyectoController extends Controller
         app(ContratosService::class)->agregarAvisoCierre($todos);
         // Fase 7B: desde cuándo está suspendido y si su reinicio previsto venció (una consulta).
         app(ContratosService::class)->agregarAvisoSuspension($todos);
+        // Fase 7C: días sin informe de supervisión (una consulta).
+        app(ContratosService::class)->agregarAvisoInforme($todos);
 
         return response()->json($proyectos);
     }
@@ -831,12 +847,12 @@ class ProyectoController extends Controller
                 
                 // Validar el archivo
                 $request->validate([
-                    'archivo' => 'required|file|mimes:pdf,doc,docx,xls,xlsx,jpg,jpeg,png|max:10240', // 10MB máximo
+                    'archivo' => self::REGLA_ARCHIVO, // 10MB máximo
                     'descripcion' => 'required|string|max:255'
-                ]);
+                ], self::mensajesArchivo());
 
-                // Generar nombre único para el archivo
-                $nombreArchivo = time() . '_' . uniqid() . '.' . $archivo->getClientOriginalExtension();
+                // Generar nombre único para el archivo, con la extensión de la lista blanca
+                $nombreArchivo = time() . '_' . uniqid() . '.' . strtolower($archivo->getClientOriginalExtension());
                 
                 // Crear directorio si no existe
                 $directorio = 'anexos_contratos';
@@ -968,10 +984,10 @@ class ProyectoController extends Controller
                 $archivo = $request->file('archivo');
 
                 $request->validate([
-                    'archivo' => 'required|file|mimes:pdf,doc,docx,xls,xlsx,jpg,jpeg,png|max:10240',
-                ]);
+                    'archivo' => self::REGLA_ARCHIVO,
+                ], self::mensajesArchivo());
 
-                $nombreArchivo = time() . '_' . uniqid() . '.' . $archivo->getClientOriginalExtension();
+                $nombreArchivo = time() . '_' . uniqid() . '.' . strtolower($archivo->getClientOriginalExtension());
 
                 $directorio = 'actas_avance';
                 $rutaCompleta = public_path($directorio);
@@ -1164,6 +1180,7 @@ class ProyectoController extends Controller
         app(ContratosService::class)->agregarProcesos($contratos, true);
         app(ContratosService::class)->agregarAvisoCierre($contratos);
         app(ContratosService::class)->agregarAvisoSuspension($contratos);
+        app(ContratosService::class)->agregarAvisoInforme($contratos);
         app(ContratosService::class)->agregarDetalle($contratos);
 
         return response()->json($contratos);

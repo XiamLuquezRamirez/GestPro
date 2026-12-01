@@ -45,8 +45,8 @@ use Illuminate\Validation\ValidationException;
  * - Editar trae `actualizado`, el updated_at que tenía el formulario: si ya no es el de la fila,
  *   se rechaza (409). Cambiar los anexos también cambia la versión. Registrar o quitar una modificación recalcula sin cambiar la versión: no
  *   toca lo que edita el formulario.
- * - No se elimina un contrato con actas (financieras o físicas), actividades o modificaciones: se
- *   anula. Al eliminar se borran sus anexos, las filas y los archivos.
+ * - No se elimina un contrato con actas (financieras o físicas), actividades, modificaciones o
+ *   informes de supervisión: se anula. Al eliminar se borran sus anexos, las filas y los archivos.
  * - Todo queda en checklist_historial (entidad_tipo = contrato, sin expediente): al editar, solo
  *   lo que cambió; al eliminar, los datos para saber qué era.
  * - La búsqueda, el detalle y el listado por proyecto traen `aviso_proceso`: lo que avisa el
@@ -64,6 +64,9 @@ use Illuminate\Validation\ValidationException;
  *   (eso lo hace «Reiniciar»); sin suspensión abierta sí sale. Al crear, cualquier estado.
  * - presentar(), la búsqueda, el detalle y los listados por proyecto traen `aviso_suspension`
  *   (SuspensionContratos::aviso): en los listados, con una sola consulta para todas las filas.
+ * - Fase 7C: los informes de supervisión también impiden eliminar el contrato. presentar(), la
+ *   búsqueda, el detalle y los listados por proyecto traen `aviso_informe`
+ *   (InformesSupervision::aviso): en los listados, con una sola consulta para todas las filas.
  */
 final class ContratosService
 {
@@ -120,7 +123,7 @@ final class ContratosService
 
     public const DESACTUALIZADO = 'Otra persona cambió este contrato mientras lo editabas. Ciérralo y vuelve a abrirlo para ver lo último.';
 
-    public const CON_REGISTROS = 'Este contrato tiene actas, actividades o modificaciones: anúlalo en vez de eliminarlo.';
+    public const CON_REGISTROS = 'Este contrato tiene actas, actividades, modificaciones o informes: anúlalo en vez de eliminarlo.';
 
     public const FIN_ANTERIOR = 'La fecha de fin no puede ser anterior a la de inicio.';
 
@@ -143,6 +146,7 @@ final class ContratosService
         private readonly HistorialChecklist $historial,
         private readonly ExpedientesContratacion $expedientes,
         private readonly AvisosContratacion $avisosContratacion,
+        private readonly InformesSupervision $informes,
     ) {
     }
 
@@ -257,7 +261,8 @@ final class ContratosService
             $conRegistros = AvanceFinanciero::query()->where('contrato_id', $actual->id)->exists()
                 || AvanceFisico::query()->where('contrato_id', $actual->id)->exists()
                 || $actual->actividades()->exists()
-                || $actual->modificaciones()->exists();
+                || $actual->modificaciones()->exists()
+                || $actual->informesSupervision()->exists();
             if ($conRegistros) {
                 throw new ReglaNegocioException(self::CON_REGISTROS);
             }
@@ -373,6 +378,8 @@ final class ContratosService
                 $contrato->estado === Contrato::SUSPENDIDO ? SuspensionContratos::abierta($contrato->id) : null,
                 $this->avisosContratacion->hoy()->toDateString()
             ),
+            // Fase 7C: días sin informe de supervisión (una consulta si está en ejecución).
+            'aviso_informe' => $this->informes->avisoDe($contrato),
             'anticipo' => (bool) $contrato->anticipo,
             'porcentaje_anticipo' => $this->entero($contrato->porcentaje_anticipo),
             'avance_fisico' => $this->entero($contrato->avance_fisico),
@@ -459,6 +466,19 @@ final class ContratosService
     }
 
     /**
+     * Completa las filas de contratos de los listados (consultas con DB::table que traen el id, el
+     * estado, la fecha del acta de inicio y la de inicio) con `aviso_informe`
+     * (InformesSupervision::aviso): una sola consulta para el último informe de todas las filas en
+     * ejecución, ninguna si no hay en ejecución.
+     *
+     * @param iterable<object> $filas
+     */
+    public function agregarAvisoInforme(iterable $filas): void
+    {
+        $this->informes->agregarAviso($filas);
+    }
+
+    /**
      * Lo que avisa el proceso de un contrato en el módulo Contratos: null si no tiene etapas
      * vencidas, ni el cierre vencido, ni está sin actualización.
      *
@@ -540,7 +560,7 @@ final class ContratosService
                 'contratos.id', 'contratos.n_contrato', 'contratos.objeto', 'contratos.contratista', 'contratos.contratante',
                 'contratos.estado', 'contratos.valor', 'contratos.valor_inicial', 'contratos.fecha_inicio', 'contratos.fecha_fin',
                 'contratos.avance_fisico', 'contratos.avance_financiero', 'contratos.secop_id_contrato', 'contratos.updated_at',
-                'contratos.proceso_licitacion',
+                'contratos.proceso_licitacion', 'contratos.fecha_acta_inicio',
                 'contratos.fecha_terminacion_real', 'contratos.fecha_liquidacion', 'contratos.valor_liquidado',
                 'contratos.proyecto as proyecto_id', 'proyectos.nombre as proyecto_nombre',
                 'contratos.tipo_contrato_id', 'tipos_procesos.nombre as tipo_nombre',
@@ -573,6 +593,7 @@ final class ContratosService
         $this->agregarProcesos($filas, true, $resumenes);
         $this->agregarAvisoCierre($filas);
         $this->agregarAvisoSuspension($filas);
+        $this->agregarAvisoInforme($filas);
 
         return $filas->map(fn ($f) => [
             'id' => (int) $f->id,
@@ -596,13 +617,14 @@ final class ContratosService
             'aviso_proceso' => $f->aviso_proceso,
             'aviso_cierre' => $f->aviso_cierre,
             'aviso_suspension' => $f->aviso_suspension,
+            'aviso_informe' => $f->aviso_informe,
             'secop_id_contrato' => $f->secop_id_contrato,
             'updated_at' => $f->updated_at,
         ])->all();
     }
 
     /**
-     * El contrato con la misma forma que un elemento de GET /listarContratos (con `aviso_proceso`, `aviso_cierre` y `aviso_suspension`),
+     * El contrato con la misma forma que un elemento de GET /listarContratos (con `aviso_proceso`, `aviso_cierre`, `aviso_suspension` y `aviso_informe`),
      * más `proyecto_nombre`, o null si no existe.
      */
     public function detalle(int $id): ?object
@@ -619,6 +641,7 @@ final class ContratosService
         $this->agregarProcesos($filas, true);
         $this->agregarAvisoCierre($filas);
         $this->agregarAvisoSuspension($filas);
+        $this->agregarAvisoInforme($filas);
         $this->agregarDetalle($filas);
 
         return $fila;

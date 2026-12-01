@@ -98,4 +98,10 @@ class Contrato extends Model
     {
         return $this->hasMany(ModificacionContrato::class, 'contrato_id');
     }
+
+    /** Fase 7C: los informes de supervisión. */
+    public function informesSupervision(): HasMany
+    {
+        return $this->hasMany(InformeSupervision::class, 'contrato_id');
+    }
 }
