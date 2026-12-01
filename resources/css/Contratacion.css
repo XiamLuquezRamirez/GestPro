@@ -167,3 +167,24 @@
 @media (max-width: 720px) {
     .ct-suspension { flex-direction: column; align-items: flex-start; }
 }
+
+/* ---------- Informes de supervisión del contrato (fase 7C) ---------- */
+
+/* La franja reusa la de la suspensión (ámbar): solo cambia el texto. */
+.ct-informes-acciones { display: flex; justify-content: flex-end; margin: 0 0 .9rem; }
+.ct-informes-acciones .ct-cierre-nota { text-align: right; }
+.ct-informes td[data-etiqueta="Periodo"], .ct-informes td[data-etiqueta="Presentado"] { white-space: nowrap; }
+/* El resumen de la fila, recortado, con "Ver más". */
+.ct-informe-resumen { display: inline-block; max-width: 28rem; white-space: pre-line; overflow-wrap: anywhere; }
+.ct-informe-ver-mas { margin-left: .35rem; padding: 0; font: inherit; font-size: .8rem; color: var(--gp-azul-texto); background: none; border: 0; cursor: pointer; text-decoration: underline; }
+/* El archivo actual o el elegido en el diálogo, con su botón. */
+.ct-informe-archivo-actual { display: flex; flex-wrap: wrap; gap: .35rem .7rem; align-items: center; font-size: .86rem; color: var(--gp-texto-2); }
+.ct-informes .anexo-actions button:disabled { opacity: .5; cursor: not-allowed; }
+
+@media (max-width: 720px) {
+    .ct-informes-acciones { justify-content: stretch; }
+    .ct-informes-acciones .gp-boton { flex: 1 1 auto; justify-content: center; }
+    .ct-informes-acciones .ct-cierre-nota { text-align: left; }
+    .ct-informes td[data-etiqueta="Periodo"], .ct-informes td[data-etiqueta="Presentado"] { white-space: normal; }
+    .ct-informe-resumen { max-width: none; text-align: right; }
+}

@@ -6,6 +6,7 @@ import axios from '../axios';
 import { datosGenerales, errorDeFicha, esIdProyecto, filaProceso, resumenFormulacion } from '../utils/fichaProyecto';
 import { estadoDesdeFicha, estadoNuevoContratoDeProyecto, filaContrato, puedeEditarContratos, rutaContrato } from '../utils/contratosModulo';
 import { chipAvisoSuspension, textoAvisoCierre, textoAvisoSuspension } from '../utils/contratos';
+import { textoAvisoInforme, textoFranjaInforme } from '../utils/informesSupervision';
 import { RUTA_CONTRATOS } from '../utils/navegacion';
 import ChipsAvisosProceso from './ChipsAvisosProceso';
 import ProcesosProyecto from './ProcesosProyecto';
@@ -145,10 +146,12 @@ const Procesos = ({ procesos, onAbrir }) => {
 };
 
 const Contratos = ({ proyecto, contratos, edita }) => {
-    // Como en la lista del módulo Contratos: con el aviso de datos de cierre que faltan y el de suspensión.
+    // Como en la lista del módulo Contratos: con el aviso de datos de cierre que faltan, el de
+    // suspensión y el de días sin informe de supervisión.
     const filas = contratos.map((c) => ({
         ...filaContrato(c), avisoCierre: textoAvisoCierre(c.aviso_cierre),
         avisoSuspension: textoAvisoSuspension(c.aviso_suspension), chipSuspension: chipAvisoSuspension(c.aviso_suspension),
+        avisoInforme: textoAvisoInforme(c.aviso_informe), detalleInforme: textoFranjaInforme(c.aviso_informe) ?? undefined,
     }));
     return (
         <Bloque
@@ -181,6 +184,7 @@ const Contratos = ({ proyecto, contratos, edita }) => {
                                         <span className={`ct-estado ct-estado-${f.tono}`} title={f.avisoSuspension ?? undefined}>{f.estado}</span>
                                         {f.avisoCierre && <span className="ct-aviso-cierre ct-estado ct-estado-ambar">{f.avisoCierre}</span>}
                                         {f.chipSuspension && <span className="ct-aviso-cierre ct-estado ct-estado-coral" title={f.avisoSuspension}>{f.chipSuspension}</span>}
+                                        {f.avisoInforme && <span className="ct-aviso-cierre ct-estado ct-estado-ambar" title={f.detalleInforme}>{f.avisoInforme}</span>}
                                     </td>
                                     <td data-etiqueta="Valor vigente" className="numero">{f.valor}</td>
                                     <td data-etiqueta="Físico" className="numero">{f.avanceFisico}</td>

@@ -19,6 +19,7 @@ import {
     opcionesTipoContrato, primerCampoConError, procesoDelContrato, procesoElegido, sumaPesos, validarContrato, valorVigente, vigentesDistintos,
 } from '../../utils/contratos';
 import { opcionesProyecto } from '../../utils/contratosModulo';
+import { contratoTrasInforme } from '../../utils/informesSupervision';
 import { formatoMoneda, limpiarMoneda, monedaEnEdicion, numeroDeMoneda } from '../../utils/moneda';
 import { htmlErrores, mensajeApi } from '../../utils/plantillasChecklist';
 import {
@@ -27,6 +28,7 @@ import {
 } from '../../utils/secop';
 import { BloqueCierre, DialogoCierre } from './CierreContrato';
 import { DialogoSuspension, FranjaSuspension } from './SuspensionContrato';
+import InformesSupervision, { FranjaInforme, useInformesSupervision } from './InformesSupervision';
 import { BuscarSecop, DiferenciasSecop } from './SecopContrato';
 import '../../../css/Parametros.css';
 import '../../../css/Contratacion.css';
@@ -59,9 +61,10 @@ export const pedirProcesosProyecto = async (proyectoId) => {
 };
 
 /**
- * Un contrato, nuevo o existente: su formulario y las pestañas de anexos, actas, actividades y
- * modificaciones, con el pie de Cancelar y Guardar. Se pinta dentro de un `.contratos-modal`
- * (pone su `.contratos-modal-body` y su `.modal-actions`) y se monta de nuevo para cada contrato.
+ * Un contrato, nuevo o existente: su formulario y las pestañas de anexos, actas, actividades,
+ * modificaciones e informes de supervisión (fase 7C), con el pie de Cancelar y Guardar. Se pinta
+ * dentro de un `.contratos-modal` (pone su `.contratos-modal-body` y su `.modal-actions`) y se
+ * monta de nuevo para cada contrato.
  *
  * - `proyecto`: el proyecto del contrato nuevo ({id, nombre}) o null; sus procesos llenan el select.
  * - `contrato`: el que se edita (un elemento de GET /listarContratos o de /contratos/{id}/detalle), o null para uno nuevo.
@@ -83,7 +86,8 @@ export const pedirProcesosProyecto = async (proyectoId) => {
  * - `recargar(id)`: vuelve a traer los contratos tras un cambio en las pestañas; resuelve el contrato `id` recargado o null.
  * - `onCambio()` (opcional): tras terminar, liquidar, suspender o reiniciar el contrato (o eliminar
  *   una suspensión), para que quien lo pinta (y quien
- *   pinta a este) recargue lo suyo: el contrato tiene una versión nueva.
+ *   pinta a este) recargue lo suyo: el contrato tiene una versión nueva. También tras registrar,
+ *   editar o eliminar un informe de supervisión: cambia su `aviso_informe` (no su versión).
  * - `onGuardado(contrato)`: tras guardar (con los avisos ya mostrados); quien lo pinta cierra el editor.
  * - `onCancelar()`: "Cancelar" o "Volver a la lista".
  * - `onOcupado(ocupado)` (opcional): true al empezar a guardar y false al terminar (tras `onGuardado`,
@@ -147,6 +151,9 @@ const ContratoEditor = ({
     // Suspensión y reinicio (fase 7B): el diálogo abierto ('suspender', 'reiniciar' o null).
     const [dialogoSuspension, setDialogoSuspension] = useState(null);
     const idNotaCierre = useId();
+    // Informes de supervisión (fase 7C): su lista (GET /contratos/{id}/informes; null mientras
+    // carga) da la cantidad de la pestaña. No cuentan como cambios sin guardar del formulario.
+    const { informes, error: errorInformes, cargar: cargarInformes } = useInformesSupervision(editingContrato?.id);
     // El formulario del último render, para comparar con SECOP II cuando llega la respuesta.
     const formularioActual = useRef(formContrato);
     formularioActual.current = formContrato;
@@ -790,6 +797,17 @@ const ContratoEditor = ({
         ]);
     };
 
+    // ---------- Informes de supervisión (fase 7C) ----------
+
+    // Tras registrar, editar o eliminar un informe: el contrato abierto toma el `aviso_informe` de
+    // la respuesta (la versión no cambia: lo escrito en el formulario se sigue pudiendo guardar) y
+    // quien lo pinta recarga sus listas, para que el chip "Sin informe hace N días" se actualice.
+    const alCambiarInformes = (aviso) => {
+        setEditingContrato(prev => contratoTrasInforme(prev, aviso));
+        avisarCambio();
+        recargarTrasCierre(editingContrato?.id);
+    };
+
     // ---------- Suspensión y reinicio del contrato (fase 7B) ----------
 
     // Tras suspender o reiniciar, como tras terminar o liquidar: el contrato abierto toma el estado,
@@ -1122,6 +1140,14 @@ const ContratoEditor = ({
                             <FontAwesomeIcon icon={faFile} /> Modificaciones ({modificaciones.length})
                         </button>
                     )}
+                    {editingContrato && (
+                        <button
+                            className={`contrato-tab ${contratoActiveTab === 'informes' ? 'active' : ''}`}
+                            onClick={() => setContratoActiveTab('informes')}
+                        >
+                            <FontAwesomeIcon icon={faFileSignature} /> Informes de supervisión{informes ? ` (${informes.length})` : ''}
+                        </button>
+                    )}
                 </div>
 
                 {/* Contenido de la pestaña de información */}
@@ -1131,6 +1157,7 @@ const ContratoEditor = ({
                             Completa los datos del contrato. Los campos marcados con * son obligatorios.
                         </p>
                         {editingContrato && <FranjaSuspension aviso={editingContrato.aviso_suspension} />}
+                        {editingContrato && <FranjaInforme aviso={editingContrato.aviso_informe} />}
                         {(puedeEditar || referenciaContratoSecop.id) && (
                             <section className="ct-secop" aria-labelledby="secop-titulo">
                                 <div className="ct-secop-cabecera">
@@ -1864,6 +1891,18 @@ const ContratoEditor = ({
                             )}
                         </div>
                     </div>
+                )}
+
+                {/* Contenido de la pestaña de informes de supervisión (fase 7C) */}
+                {contratoActiveTab === 'informes' && editingContrato && (
+                    <InformesSupervision
+                        contrato={editingContrato}
+                        informes={informes}
+                        error={errorInformes}
+                        puedeEditar={puedeEditar}
+                        onRecargar={cargarInformes}
+                        onAviso={alCambiarInformes}
+                    />
                 )}
             </div>
 

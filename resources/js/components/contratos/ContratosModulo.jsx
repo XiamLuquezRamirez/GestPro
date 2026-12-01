@@ -11,6 +11,7 @@ import {
 } from '../../utils/contratosModulo';
 import { avisoProcesoContrato } from '../../utils/avisosContratacion';
 import { chipAvisoSuspension, textoAvisoCierre, textoAvisoSuspension } from '../../utils/contratos';
+import { textoAvisoInforme, textoFranjaInforme } from '../../utils/informesSupervision';
 import { RUTA_CONTRATOS } from '../../utils/navegacion';
 import { mensajeApi } from '../../utils/plantillasChecklist';
 import { mensajeSecop } from '../../utils/secop';
@@ -143,6 +144,8 @@ const ListaContratos = ({ edita, proyectos }) => {
         ...filaContrato(c), avisoProceso: c.aviso_proceso, avisoCierre: textoAvisoCierre(c.aviso_cierre),
         // Fase 7B: desde cuándo está suspendido (como título) y el chip si su reinicio previsto venció.
         avisoSuspension: textoAvisoSuspension(c.aviso_suspension), chipSuspension: chipAvisoSuspension(c.aviso_suspension),
+        // Fase 7C: "Sin informe hace N días" (con el detalle como título).
+        avisoInforme: textoAvisoInforme(c.aviso_informe), detalleInforme: textoFranjaInforme(c.aviso_informe) ?? undefined,
     })), [contratos]);
     // Al abrir un contrato se lleva la lista con sus filtros, para volver a ella.
     const estadoNavegacion = { lista: search };
@@ -223,6 +226,7 @@ const ListaContratos = ({ edita, proyectos }) => {
                                         <span className={`ct-estado ct-estado-${f.tono}`} title={f.avisoSuspension ?? undefined}>{f.estado}</span>
                                         {f.avisoCierre && <span className="ct-aviso-cierre ct-estado ct-estado-ambar">{f.avisoCierre}</span>}
                                         {f.chipSuspension && <span className="ct-aviso-cierre ct-estado ct-estado-coral" title={f.avisoSuspension}>{f.chipSuspension}</span>}
+                                        {f.avisoInforme && <span className="ct-aviso-cierre ct-estado ct-estado-ambar" title={f.detalleInforme}>{f.avisoInforme}</span>}
                                     </td>
                                     <td data-etiqueta="Valor vigente" className="numero">{f.valor}</td>
                                     <td data-etiqueta="Físico" className="numero">{f.avanceFisico}</td>

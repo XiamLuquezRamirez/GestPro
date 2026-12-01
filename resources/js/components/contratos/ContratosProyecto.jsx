@@ -5,6 +5,7 @@ import Swal from 'sweetalert2';
 import axios from '../../axios';
 import { avisarError } from '../../utils/avisosPlantillas';
 import { chipAvisoSuspension, etiquetaEstadoContrato, textoAvisoCierre, textoAvisoSuspension } from '../../utils/contratos';
+import { textoAvisoInforme, textoFranjaInforme } from '../../utils/informesSupervision';
 import { formatoMoneda } from '../../utils/moneda';
 import ContratoEditor, { pedirProcesosProyecto, pedirTiposContrato } from './ContratoEditor';
 import '../../../css/Parametros.css';
@@ -65,7 +66,7 @@ const ContratosProyecto = ({ proyecto, onCerrar, onCambio, puedeEditar = true })
         setEditor(null);
     };
 
-    // Eliminar contrato. El servidor lo rechaza si tiene actas, actividades o modificaciones, y
+    // Eliminar contrato. El servidor lo rechaza si tiene actas, actividades, modificaciones o informes, y
     // explica por qué: en ese caso se anula.
     const handleDeleteContrato = async (contrato) => {
         const { isConfirmed } = await Swal.fire({
@@ -163,6 +164,11 @@ const ContratosProyecto = ({ proyecto, onCerrar, onCambio, puedeEditar = true })
                                                             {chipAvisoSuspension(contrato.aviso_suspension) && (
                                                                 <span className="ct-aviso-cierre ct-estado ct-estado-coral" title={textoAvisoSuspension(contrato.aviso_suspension)}>
                                                                     {chipAvisoSuspension(contrato.aviso_suspension)}
+                                                                </span>
+                                                            )}
+                                                            {textoAvisoInforme(contrato.aviso_informe) && (
+                                                                <span className="ct-aviso-cierre ct-estado ct-estado-ambar" title={textoFranjaInforme(contrato.aviso_informe)}>
+                                                                    {textoAvisoInforme(contrato.aviso_informe)}
                                                                 </span>
                                                             )}
                                                         </td>
