@@ -211,3 +211,29 @@
     .ct-pagos-lista td[data-etiqueta="Fecha"], .ct-pagos-lista td[data-etiqueta="Valor"] { white-space: normal; }
     .ct-pagado-acta { white-space: normal; }
 }
+
+/* Obligaciones del contrato (fase 8B): sin peso. Las vencidas llevan el texto "Vencida" y
+   "Venció el …", además del color. */
+.ct-pestana-vencidas { margin-left: .4rem; padding: .05rem .45rem; font-size: .72rem; font-weight: 650; color: var(--gp-coral); background: var(--gp-coral-suave); border-radius: 999px; white-space: nowrap; }
+.ct-obligaciones-nota { margin: 0 0 .9rem; }
+.ct-obligaciones-filtros { display: flex; flex-wrap: wrap; gap: .35rem; margin: 0 0 .8rem; }
+.ct-obligaciones-filtro { padding: .25rem .7rem; font: inherit; font-size: .82rem; color: var(--gp-texto-2); background: var(--gp-superficie-2); border: 1px solid var(--gp-linea); border-radius: 999px; cursor: pointer; }
+.ct-obligaciones-filtro:hover { color: var(--gp-texto); }
+.ct-obligaciones-filtro:focus-visible { outline: 2px solid var(--gp-azul-texto); outline-offset: 2px; }
+.ct-obligaciones-filtro.activo { font-weight: 650; color: var(--gp-azul-texto); background: var(--gp-azul-suave); border-color: var(--gp-azul-texto); }
+.ct-obligaciones-filtro-vencidas:not(.activo) { color: var(--gp-coral); }
+.ct-obligaciones td[data-etiqueta="Fecha"], .ct-obligaciones td[data-etiqueta="Tipo"] { white-space: nowrap; }
+.ct-obligacion-vencida td { background: var(--gp-coral-suave); }
+.ct-obligacion-vencida td:first-child { box-shadow: inset 3px 0 0 var(--gp-coral); }
+.ct-obligacion-fecha-vencida { color: var(--gp-coral); }
+.ct-obligacion-observacion { display: block; margin-bottom: .2rem; }
+.ct-obligaciones .anexo-actions { flex-wrap: wrap; align-items: center; }
+.ct-obligaciones .anexo-actions button:disabled { opacity: .5; cursor: not-allowed; }
+.ct-obligacion-cumplida { padding: .2rem .55rem; font-size: .8rem; white-space: nowrap; }
+
+@media (max-width: 720px) {
+    .ct-obligaciones td[data-etiqueta="Fecha"], .ct-obligaciones td[data-etiqueta="Tipo"] { white-space: normal; }
+    .ct-obligacion-vencida td:first-child { box-shadow: none; }
+    .ct-obligacion-vencida { box-shadow: inset 3px 0 0 var(--gp-coral); }
+    .ct-obligaciones-filtro { flex: 1 1 auto; }
+}

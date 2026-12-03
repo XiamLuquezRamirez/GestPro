@@ -675,9 +675,20 @@ export const erroresCierre = (error, campos) => {
 };
 
 /**
+ * Los avisos que dependen del estado del contrato y que pintan las franjas del contrato abierto:
+ * el de informe de supervisión (fase 7C), el de obligaciones vencidas y las pendientes (fase 8B),
+ * como los trae el contrato presentado (null y 0 si no los trae).
+ */
+const avisosDelPresentado = (presentado) => ({
+    aviso_informe: presentado.aviso_informe ?? null,
+    aviso_obligaciones: presentado.aviso_obligaciones ?? null,
+    obligaciones_pendientes: Number(presentado.obligaciones_pendientes) || 0,
+});
+
+/**
  * El contrato abierto tras terminarlo o liquidarlo: del contrato presentado que responde la API
- * toma el estado, los datos de cierre, su aviso y la versión nueva; lo demás (anexos, actas…) se
- * conserva.
+ * toma el estado, los datos de cierre, sus avisos (también el de informe y el de obligaciones, y
+ * las pendientes: liquidado ya no avisa) y la versión nueva; lo demás (anexos, actas…) se conserva.
  */
 export const contratoTrasCierre = (abierto, presentado) => ({
     ...abierto,
@@ -686,6 +697,7 @@ export const contratoTrasCierre = (abierto, presentado) => ({
     fecha_liquidacion: presentado.fecha_liquidacion,
     valor_liquidado: presentado.valor_liquidado,
     aviso_cierre: presentado.aviso_cierre ?? null,
+    ...avisosDelPresentado(presentado),
     updated_at: presentado.updated_at,
 });
 
@@ -960,7 +972,8 @@ export const textoVistaPreviaReinicio = (vista) => {
 
 /**
  * El contrato abierto tras suspenderlo o reiniciarlo: del contrato presentado que responde la API
- * toma el estado, la fecha fin vigente (al reiniciar se corre), sus avisos y la versión nueva; lo
+ * toma el estado, la fecha fin vigente (al reiniciar se corre), sus avisos (también el de informe y
+ * el de obligaciones, y las pendientes) y la versión nueva; lo
  * demás (anexos, actas…) se conserva hasta recargar. Al reiniciar (`reinicio.fecha_reinicio`, la
  * que se envió) y quedar fuera de suspendido, la suspensión abierta de sus modificaciones se cierra
  * en local con esa fecha y sus días (como los calcula el servidor): así, si la recarga falla, el
@@ -973,6 +986,7 @@ export const contratoTrasSuspension = (abierto, presentado, reinicio = null) => 
         fecha_fin: presentado.fecha_fin,
         aviso_suspension: presentado.aviso_suspension ?? null,
         aviso_cierre: presentado.aviso_cierre ?? null,
+        ...avisosDelPresentado(presentado),
         updated_at: presentado.updated_at,
     };
     const fecha = comoFecha(reinicio?.fecha_reinicio);

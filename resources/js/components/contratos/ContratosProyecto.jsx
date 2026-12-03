@@ -6,6 +6,7 @@ import axios from '../../axios';
 import { avisarError } from '../../utils/avisosPlantillas';
 import { chipAvisoSuspension, etiquetaEstadoContrato, textoAvisoCierre, textoAvisoSuspension } from '../../utils/contratos';
 import { textoAvisoInforme, textoFranjaInforme } from '../../utils/informesSupervision';
+import { textoAvisoObligaciones, textoFranjaObligaciones } from '../../utils/obligacionesContrato';
 import { formatoMoneda } from '../../utils/moneda';
 import { textoPorcentajePagado } from '../../utils/pagosContrato';
 import ContratoEditor, { pedirProcesosProyecto, pedirTiposContrato } from './ContratoEditor';
@@ -172,6 +173,11 @@ const ContratosProyecto = ({ proyecto, onCerrar, onCambio, puedeEditar = true })
                                                             {textoAvisoInforme(contrato.aviso_informe) && (
                                                                 <span className="ct-aviso-cierre ct-estado ct-estado-ambar" title={textoFranjaInforme(contrato.aviso_informe)}>
                                                                     {textoAvisoInforme(contrato.aviso_informe)}
+                                                                </span>
+                                                            )}
+                                                            {textoAvisoObligaciones(contrato.aviso_obligaciones) && (
+                                                                <span className="ct-aviso-cierre ct-estado ct-estado-coral" title={textoFranjaObligaciones(contrato.aviso_obligaciones)}>
+                                                                    {textoAvisoObligaciones(contrato.aviso_obligaciones)}
                                                                 </span>
                                                             )}
                                                         </td>

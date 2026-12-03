@@ -923,7 +923,26 @@ describe('contratoTrasCierre', () => {
         expect(contratoTrasCierre(abierto, respuesta)).toEqual({
             ...abierto, estado: 'liquidado', fecha_terminacion_real: '2026-10-31', fecha_liquidacion: '2026-11-15',
             valor_liquidado: '1250000.50', aviso_cierre: null, updated_at: '2026-11-19T15:00:00-05:00',
+            aviso_informe: null, aviso_obligaciones: null, obligaciones_pendientes: 0,
         });
+    });
+
+    it('toma también el aviso de informe, el de obligaciones y las pendientes (las franjas del contrato abierto)', () => {
+        const abierto = {
+            ...listado, aviso_informe: { dias: 40 }, aviso_obligaciones: { vencidas: 2, proxima_vencida: '2026-11-01' }, obligaciones_pendientes: 3,
+        };
+        // Terminado: sigue avisando; liquidado: el servidor ya no avisa.
+        expect(contratoTrasCierre(abierto, {
+            ...presentado, estado: 'terminado', aviso_informe: null, aviso_obligaciones: { vencidas: 2, proxima_vencida: '2026-11-01' }, obligaciones_pendientes: 3,
+        })).toMatchObject({ aviso_informe: null, aviso_obligaciones: { vencidas: 2, proxima_vencida: '2026-11-01' }, obligaciones_pendientes: 3 });
+        expect(contratoTrasCierre(abierto, { ...presentado, estado: 'liquidado', aviso_informe: null, aviso_obligaciones: null, obligaciones_pendientes: 3 }))
+            .toMatchObject({ aviso_informe: null, aviso_obligaciones: null, obligaciones_pendientes: 3 });
+        // Si la respuesta no los trae: null y 0, no los del contrato abierto.
+        const sinDatos = { ...presentado, estado: 'liquidado' };
+        delete sinDatos.aviso_informe;
+        delete sinDatos.aviso_obligaciones;
+        delete sinDatos.obligaciones_pendientes;
+        expect(contratoTrasCierre(abierto, sinDatos)).toMatchObject({ aviso_informe: null, aviso_obligaciones: null, obligaciones_pendientes: 0 });
     });
 });
 
@@ -1335,9 +1354,22 @@ describe('contratoTrasSuspension', () => {
         };
         expect(contratoTrasSuspension(abierto, respuesta)).toEqual({
             ...abierto, estado: 'en_ejecucion', fecha_fin: '2026-07-14', aviso_suspension: null, aviso_cierre: null, updated_at: '2026-11-19T15:00:00-05:00',
+            aviso_informe: null, aviso_obligaciones: null, obligaciones_pendientes: 0,
         });
-        expect(contratoTrasSuspension(abierto, { ...respuesta, aviso_suspension: undefined, aviso_cierre: undefined }))
-            .toMatchObject({ aviso_suspension: null, aviso_cierre: null });
+        expect(contratoTrasSuspension(abierto, {
+            ...respuesta, aviso_suspension: undefined, aviso_cierre: undefined, aviso_informe: undefined, aviso_obligaciones: undefined, obligaciones_pendientes: undefined,
+        })).toMatchObject({ aviso_suspension: null, aviso_cierre: null, aviso_informe: null, aviso_obligaciones: null, obligaciones_pendientes: 0 });
+    });
+
+    it('toma también el aviso de informe, el de obligaciones y las pendientes (las franjas del contrato abierto)', () => {
+        const abierto = { ...presentado, aviso_informe: null, aviso_obligaciones: null, obligaciones_pendientes: 1 };
+        const tras = contratoTrasSuspension(abierto, {
+            ...presentado, estado: 'en_ejecucion', aviso_informe: { dias: 35 }, aviso_obligaciones: { vencidas: 1, proxima_vencida: '2026-11-20' },
+            obligaciones_pendientes: 2, updated_at: 'v2',
+        }, { fecha_reinicio: '2026-11-19' });
+        expect(tras).toMatchObject({
+            aviso_informe: { dias: 35 }, aviso_obligaciones: { vencidas: 1, proxima_vencida: '2026-11-20' }, obligaciones_pendientes: 2,
+        });
     });
 
     it('al reiniciar, cierra en local la suspensión abierta con la fecha de reinicio y sus días', () => {

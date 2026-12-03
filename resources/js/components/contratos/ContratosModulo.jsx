@@ -12,6 +12,7 @@ import {
 import { avisoProcesoContrato } from '../../utils/avisosContratacion';
 import { chipAvisoSuspension, textoAvisoCierre, textoAvisoSuspension } from '../../utils/contratos';
 import { textoAvisoInforme, textoFranjaInforme } from '../../utils/informesSupervision';
+import { textoAvisoObligaciones, textoFranjaObligaciones } from '../../utils/obligacionesContrato';
 import { textoPorcentajePagado } from '../../utils/pagosContrato';
 import { RUTA_CONTRATOS } from '../../utils/navegacion';
 import { mensajeApi } from '../../utils/plantillasChecklist';
@@ -147,6 +148,8 @@ const ListaContratos = ({ edita, proyectos }) => {
         avisoSuspension: textoAvisoSuspension(c.aviso_suspension), chipSuspension: chipAvisoSuspension(c.aviso_suspension),
         // Fase 7C: "Sin informe hace N días" (con el detalle como título).
         avisoInforme: textoAvisoInforme(c.aviso_informe), detalleInforme: textoFranjaInforme(c.aviso_informe) ?? undefined,
+        // Fase 8B: "N obligaciones vencidas" (con la más antigua como título).
+        avisoObligaciones: textoAvisoObligaciones(c.aviso_obligaciones), detalleObligaciones: textoFranjaObligaciones(c.aviso_obligaciones) ?? undefined,
     })), [contratos]);
     // Al abrir un contrato se lleva la lista con sus filtros, para volver a ella.
     const estadoNavegacion = { lista: search };
@@ -229,6 +232,7 @@ const ListaContratos = ({ edita, proyectos }) => {
                                         {f.avisoCierre && <span className="ct-aviso-cierre ct-estado ct-estado-ambar">{f.avisoCierre}</span>}
                                         {f.chipSuspension && <span className="ct-aviso-cierre ct-estado ct-estado-coral" title={f.avisoSuspension}>{f.chipSuspension}</span>}
                                         {f.avisoInforme && <span className="ct-aviso-cierre ct-estado ct-estado-ambar" title={f.detalleInforme}>{f.avisoInforme}</span>}
+                                        {f.avisoObligaciones && <span className="ct-aviso-cierre ct-estado ct-estado-coral" title={f.detalleObligaciones}>{f.avisoObligaciones}</span>}
                                     </td>
                                     <td data-etiqueta="Valor vigente" className="numero">{f.valor}</td>
                                     <td data-etiqueta="Físico" className="numero">{f.avanceFisico}</td>

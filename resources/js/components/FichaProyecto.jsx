@@ -7,6 +7,7 @@ import { datosGenerales, errorDeFicha, esIdProyecto, filaProceso, resumenFormula
 import { estadoDesdeFicha, estadoNuevoContratoDeProyecto, filaContrato, puedeEditarContratos, rutaContrato } from '../utils/contratosModulo';
 import { chipAvisoSuspension, textoAvisoCierre, textoAvisoSuspension } from '../utils/contratos';
 import { textoAvisoInforme, textoFranjaInforme } from '../utils/informesSupervision';
+import { textoAvisoObligaciones, textoFranjaObligaciones } from '../utils/obligacionesContrato';
 import { textoPorcentajePagado } from '../utils/pagosContrato';
 import { RUTA_CONTRATOS } from '../utils/navegacion';
 import ChipsAvisosProceso from './ChipsAvisosProceso';
@@ -148,11 +149,12 @@ const Procesos = ({ procesos, onAbrir }) => {
 
 const Contratos = ({ proyecto, contratos, edita }) => {
     // Como en la lista del módulo Contratos: con el aviso de datos de cierre que faltan, el de
-    // suspensión y el de días sin informe de supervisión.
+    // suspensión, el de días sin informe de supervisión y el de obligaciones vencidas.
     const filas = contratos.map((c) => ({
         ...filaContrato(c), pagado: textoPorcentajePagado(c.porcentaje_pagado), avisoCierre: textoAvisoCierre(c.aviso_cierre),
         avisoSuspension: textoAvisoSuspension(c.aviso_suspension), chipSuspension: chipAvisoSuspension(c.aviso_suspension),
         avisoInforme: textoAvisoInforme(c.aviso_informe), detalleInforme: textoFranjaInforme(c.aviso_informe) ?? undefined,
+        avisoObligaciones: textoAvisoObligaciones(c.aviso_obligaciones), detalleObligaciones: textoFranjaObligaciones(c.aviso_obligaciones) ?? undefined,
     }));
     return (
         <Bloque
@@ -187,6 +189,7 @@ const Contratos = ({ proyecto, contratos, edita }) => {
                                         {f.avisoCierre && <span className="ct-aviso-cierre ct-estado ct-estado-ambar">{f.avisoCierre}</span>}
                                         {f.chipSuspension && <span className="ct-aviso-cierre ct-estado ct-estado-coral" title={f.avisoSuspension}>{f.chipSuspension}</span>}
                                         {f.avisoInforme && <span className="ct-aviso-cierre ct-estado ct-estado-ambar" title={f.detalleInforme}>{f.avisoInforme}</span>}
+                                        {f.avisoObligaciones && <span className="ct-aviso-cierre ct-estado ct-estado-coral" title={f.detalleObligaciones}>{f.avisoObligaciones}</span>}
                                     </td>
                                     <td data-etiqueta="Valor vigente" className="numero">{f.valor}</td>
                                     <td data-etiqueta="Físico" className="numero">{f.avanceFisico}</td>

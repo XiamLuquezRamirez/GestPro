@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import {
-    faArrowUpRightFromSquare, faCalculator, faEye, faFile, faFileSignature, faFlagCheckered, faInfo, faLinkSlash, faMagnifyingGlass, faPause, faPlay, faPlus,
+    faArrowUpRightFromSquare, faCalculator, faEye, faFile, faFileSignature, faFlagCheckered, faInfo, faLinkSlash, faListCheck, faMagnifyingGlass, faPause, faPlay, faPlus,
     faRotate, faSave, faTimes, faTrash,
 } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
@@ -20,6 +20,10 @@ import {
 } from '../../utils/contratos';
 import { opcionesProyecto } from '../../utils/contratosModulo';
 import { contratoTrasInforme } from '../../utils/informesSupervision';
+import {
+    cambianObligacionesContrato, contratoConObligaciones, contratoTrasObligacion, datosContratoDeObligaciones, etiquetaPestanaObligaciones,
+    textoPestanaObligaciones, textoVencidasPestana,
+} from '../../utils/obligacionesContrato';
 import { actasTrasPago, contratoTrasPago, textoPagadoActa } from '../../utils/pagosContrato';
 import { formatoMoneda, limpiarMoneda, monedaEnEdicion, numeroDeMoneda } from '../../utils/moneda';
 import { htmlErrores, mensajeApi } from '../../utils/plantillasChecklist';
@@ -31,6 +35,7 @@ import { BloqueCierre, DialogoCierre } from './CierreContrato';
 import { DialogoSuspension, FranjaSuspension } from './SuspensionContrato';
 import InformesSupervision, { FranjaInforme, useInformesSupervision } from './InformesSupervision';
 import PagosContrato, { usePagosContrato } from './PagosContrato';
+import ObligacionesContrato, { FranjaObligaciones, useObligacionesContrato } from './ObligacionesContrato';
 import { BuscarSecop, DiferenciasSecop } from './SecopContrato';
 import '../../../css/Parametros.css';
 import '../../../css/Contratacion.css';
@@ -64,9 +69,9 @@ export const pedirProcesosProyecto = async (proyectoId) => {
 
 /**
  * Un contrato, nuevo o existente: su formulario y las pestañas de anexos, actas, actividades,
- * modificaciones e informes de supervisión (fase 7C), con el pie de Cancelar y Guardar. Se pinta
- * dentro de un `.contratos-modal` (pone su `.contratos-modal-body` y su `.modal-actions`) y se
- * monta de nuevo para cada contrato.
+ * modificaciones, informes de supervisión (fase 7C) y obligaciones (fase 8B), con el pie de
+ * Cancelar y Guardar. Se pinta dentro de un `.contratos-modal` (pone su `.contratos-modal-body` y
+ * su `.modal-actions`) y se monta de nuevo para cada contrato.
  *
  * - `proyecto`: el proyecto del contrato nuevo ({id, nombre}) o null; sus procesos llenan el select.
  * - `contrato`: el que se edita (un elemento de GET /listarContratos o de /contratos/{id}/detalle), o null para uno nuevo.
@@ -91,6 +96,8 @@ export const pedirProcesosProyecto = async (proyectoId) => {
  *   pinta a este) recargue lo suyo: el contrato tiene una versión nueva. También tras registrar,
  *   editar o eliminar un informe de supervisión: cambia su `aviso_informe` (no su versión). Y
  *   tras registrar, editar o eliminar un pago (fase 8A): cambian su `pagado` y su `porcentaje_pagado`.
+ *   Y tras registrar, editar o eliminar una obligación (fase 8B): cambian su `aviso_obligaciones` y
+ *   sus `obligaciones_pendientes` (no su versión).
  * - `onGuardado(contrato)`: tras guardar (con los avisos ya mostrados); quien lo pinta cierra el editor.
  * - `onCancelar()`: "Cancelar" o "Volver a la lista".
  * - `onOcupado(ocupado)` (opcional): true al empezar a guardar y false al terminar (tras `onGuardado`,
@@ -162,6 +169,13 @@ const ContratoEditor = ({
     const {
         pagos, resumen: resumenPagos, error: errorPagos, cargar: cargarPagos, aplicarResumen: aplicarResumenPagos,
     } = usePagosContrato(editingContrato?.id);
+    // Obligaciones (fase 8B): la lista y el resumen (GET /contratos/{id}/obligaciones) dan el total
+    // y las vencidas de la pestaña. Sin peso, y no cuentan como cambios sin guardar del formulario.
+    // Cada carga trae también el aviso y las pendientes del contrato (alCargarObligaciones).
+    const {
+        obligaciones, resumen: resumenObligaciones, error: errorObligaciones, cargar: cargarObligaciones,
+        aplicarResumen: aplicarResumenObligaciones,
+    } = useObligacionesContrato(editingContrato?.id, (data) => alCargarObligaciones(data));
     // El formulario del último render, para comparar con SECOP II cuando llega la respuesta.
     const formularioActual = useRef(formContrato);
     formularioActual.current = formContrato;
@@ -788,6 +802,8 @@ const ContratoEditor = ({
         if (!presentado) return;
         setEditingContrato(prev => contratoTrasCierre(prev, presentado));
         setFormContrato(prev => ({ ...prev, estado: presentado.estado ?? prev.estado }));
+        // Liquidado ya no tiene obligaciones vencidas: la pestaña vuelve a pedir su lista.
+        cargarObligaciones();
         avisarCambio();
         const titulo = tipo === 'terminar' ? 'Contrato terminado' : 'Contrato liquidado';
         const recargado = await recargarTrasCierre(editingContrato.id);
@@ -829,6 +845,29 @@ const ContratoEditor = ({
         recargarTrasCierre(editingContrato?.id);
     };
 
+    // Tras registrar, editar o eliminar una obligación (fase 8B): el resumen de la respuesta se
+    // aplica ya; el contrato abierto toma su `aviso_obligaciones` y sus pendientes (la versión no
+    // cambia: lo escrito en el formulario se sigue pudiendo guardar) y quien lo pinta recarga sus
+    // listas, para que el chip "N obligaciones vencidas" se actualice. La pestaña recarga la lista.
+    const alCambiarObligaciones = (aviso, resumen) => {
+        aplicarResumenObligaciones(resumen);
+        setEditingContrato(prev => contratoTrasObligacion(prev, aviso, resumen));
+        avisarCambio();
+        recargarTrasCierre(editingContrato?.id);
+    };
+
+    // Cada vez que llega la lista de obligaciones (al abrir, tras guardar o eliminar, y tras un 409,
+    // un 404 o un error al eliminar): el contrato abierto toma el `aviso_obligaciones` y las
+    // pendientes que trae (sin tocar su versión). Si cambian, quien lo pinta recarga sus listas,
+    // como tras un cambio; si no, nada (abrir un contrato no recarga las listas).
+    const alCargarObligaciones = (data) => {
+        const datos = datosContratoDeObligaciones(data);
+        if (!cambianObligacionesContrato(editingContrato, datos)) return;
+        setEditingContrato(prev => contratoConObligaciones(prev, datos));
+        avisarCambio();
+        recargarTrasCierre(editingContrato?.id);
+    };
+
     // ---------- Suspensión y reinicio del contrato (fase 7B) ----------
 
     // Tras suspender o reiniciar, como tras terminar o liquidar: el contrato abierto toma el estado,
@@ -845,6 +884,7 @@ const ContratoEditor = ({
         if (reinicio) setModificaciones(prev => contratoTrasSuspension({ modificaciones: prev }, presentado, reinicio).modificaciones ?? prev);
         setFormContrato(prev => ({ ...prev, estado: presentado.estado ?? prev.estado }));
         if (resumen) setResumenModificacion(resumen);
+        cargarObligaciones();
         avisarCambio();
         let recargado = null;
         let sinRecargar = [];
@@ -1169,6 +1209,21 @@ const ContratoEditor = ({
                             <FontAwesomeIcon icon={faFileSignature} /> Informes de supervisión{informes ? ` (${informes.length})` : ''}
                         </button>
                     )}
+                    {editingContrato && (
+                        <button
+                            className={`contrato-tab ${contratoActiveTab === 'obligaciones' ? 'active' : ''}`}
+                            onClick={() => setContratoActiveTab('obligaciones')}
+                            aria-label={etiquetaPestanaObligaciones(resumenObligaciones, editingContrato.obligaciones_pendientes, editingContrato.aviso_obligaciones)}
+                        >
+                            <FontAwesomeIcon icon={faListCheck} /> {textoPestanaObligaciones(resumenObligaciones, editingContrato.obligaciones_pendientes)}
+                            {textoVencidasPestana(resumenObligaciones, editingContrato.aviso_obligaciones) && (
+                                <>
+                                    {' '}
+                                    <span className="ct-pestana-vencidas">{textoVencidasPestana(resumenObligaciones, editingContrato.aviso_obligaciones)}</span>
+                                </>
+                            )}
+                        </button>
+                    )}
                 </div>
 
                 {/* Contenido de la pestaña de información */}
@@ -1179,6 +1234,7 @@ const ContratoEditor = ({
                         </p>
                         {editingContrato && <FranjaSuspension aviso={editingContrato.aviso_suspension} />}
                         {editingContrato && <FranjaInforme aviso={editingContrato.aviso_informe} />}
+                        {editingContrato && <FranjaObligaciones aviso={editingContrato.aviso_obligaciones} />}
                         {(puedeEditar || referenciaContratoSecop.id) && (
                             <section className="ct-secop" aria-labelledby="secop-titulo">
                                 <div className="ct-secop-cabecera">
@@ -1937,6 +1993,19 @@ const ContratoEditor = ({
                         puedeEditar={puedeEditar}
                         onRecargar={cargarInformes}
                         onAviso={alCambiarInformes}
+                    />
+                )}
+
+                {/* Contenido de la pestaña de obligaciones (fase 8B) */}
+                {contratoActiveTab === 'obligaciones' && editingContrato && (
+                    <ObligacionesContrato
+                        contrato={editingContrato}
+                        obligaciones={obligaciones}
+                        resumen={resumenObligaciones}
+                        error={errorObligaciones}
+                        puedeEditar={puedeEditar}
+                        onRecargar={cargarObligaciones}
+                        onCambio={alCambiarObligaciones}
                     />
                 )}
             </div>
