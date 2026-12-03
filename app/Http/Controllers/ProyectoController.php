@@ -1051,8 +1051,11 @@ class ProyectoController extends Controller
                     'peso' => (int) $data['peso'],
                 ]);
             }
+            // El avance físico del contrato sigue a sus actividades.
+            $contratoId = (int) DB::table('actividades_contrato')->where('id', $id)->value('contrato_id');
+            $avance = app(ContratosService::class)->recalcularAvanceFisico($contratoId);
 
-            return response()->json(['success' => true, 'id' => $id]);
+            return response()->json(['success' => true, 'id' => $id, 'avance_fisico' => $avance]);
         } catch (\Exception $e) {
             return response()->json(['success' => false, 'mensaje' => $e->getMessage()], 500);
         }
@@ -1069,8 +1072,9 @@ class ProyectoController extends Controller
             }
 
             DB::table('actividades_contrato')->where('id', $actividadId)->delete();
+            $avance = app(ContratosService::class)->recalcularAvanceFisico((int) $actividad->contrato_id);
 
-            return response()->json(['success' => true, 'mensaje' => 'Actividad eliminada correctamente']);
+            return response()->json(['success' => true, 'mensaje' => 'Actividad eliminada correctamente', 'avance_fisico' => $avance]);
         } catch (\Exception $e) {
             return response()->json(['success' => false, 'mensaje' => 'Error al eliminar la actividad: ' . $e->getMessage()], 500);
         }
@@ -1086,8 +1090,10 @@ class ProyectoController extends Controller
                 'fecha' => $data['fecha'],
                 'porcentaje_ejecucion' => (int) $data['porcentaje_ejecucion'],
             ]);
+            $contratoId = (int) DB::table('actividades_contrato')->where('id', $data['actividad_id'])->value('contrato_id');
+            $avance = app(ContratosService::class)->recalcularAvanceFisico($contratoId);
 
-            return response()->json(['success' => true]);
+            return response()->json(['success' => true, 'avance_fisico' => $avance]);
         } catch (\Exception $e) {
             return response()->json(['success' => false, 'mensaje' => $e->getMessage()], 500);
         }
