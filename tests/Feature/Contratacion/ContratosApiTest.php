@@ -214,6 +214,9 @@ class ContratosApiTest extends TestCase
                 'aviso_suspension' => null,
                 // Fase 7C.
                 'aviso_informe' => null,
+                // Fase 8B: sin obligaciones.
+                'aviso_obligaciones' => null,
+                'obligaciones_pendientes' => 0,
                 'anticipo' => true,
                 'porcentaje_anticipo' => 30,
                 'avance_fisico' => 10,
@@ -805,7 +808,7 @@ class ContratosApiTest extends TestCase
         $crearDependencia($contrato);
 
         $this->como()->postJson(self::ELIMINAR, ['id' => $contrato->id])->assertUnprocessable()
-            ->assertJsonPath('mensaje', 'Este contrato tiene actas, actividades, modificaciones, informes o pagos: anúlalo en vez de eliminarlo.');
+            ->assertJsonPath('mensaje', 'Este contrato tiene actas, actividades, modificaciones, informes, pagos u obligaciones: anúlalo en vez de eliminarlo.');
 
         $this->assertNotNull(Contrato::find($contrato->id));
         $this->assertSame(1, AnexoContrato::count());

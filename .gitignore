@@ -5,6 +5,7 @@
 /public/storage
 /public/informes_supervision/
 /public/pagos_contratos/
+/public/obligaciones_contratos/
 /storage/*.key
 /storage/pail
 /vendor

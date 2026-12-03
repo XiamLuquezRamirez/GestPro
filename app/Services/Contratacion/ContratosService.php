@@ -70,6 +70,9 @@ use Illuminate\Validation\ValidationException;
  * - Fase 8A: los pagos también impiden eliminar el contrato. presentar(), la búsqueda, el detalle y
  *   los listados por proyecto traen `pagado` y `porcentaje_pagado` (PagosContrato): en los
  *   listados, con una sola consulta para todas las filas; las actas de agregarDetalle(), `pagado`.
+ * - Fase 8B: las obligaciones también impiden eliminar el contrato. presentar(), la búsqueda, el
+ *   detalle y los listados por proyecto traen `aviso_obligaciones` y `obligaciones_pendientes`
+ *   (ObligacionesContrato): en los listados, con una sola consulta para todas las filas.
  */
 final class ContratosService
 {
@@ -126,7 +129,7 @@ final class ContratosService
 
     public const DESACTUALIZADO = 'Otra persona cambió este contrato mientras lo editabas. Ciérralo y vuelve a abrirlo para ver lo último.';
 
-    public const CON_REGISTROS = 'Este contrato tiene actas, actividades, modificaciones, informes o pagos: anúlalo en vez de eliminarlo.';
+    public const CON_REGISTROS = 'Este contrato tiene actas, actividades, modificaciones, informes, pagos u obligaciones: anúlalo en vez de eliminarlo.';
 
     public const FIN_ANTERIOR = 'La fecha de fin no puede ser anterior a la de inicio.';
 
@@ -158,6 +161,7 @@ final class ContratosService
         private readonly ExpedientesContratacion $expedientes,
         private readonly AvisosContratacion $avisosContratacion,
         private readonly InformesSupervision $informes,
+        private readonly ObligacionesContrato $obligaciones,
     ) {
     }
 
@@ -275,7 +279,8 @@ final class ContratosService
                 || $actual->actividades()->exists()
                 || $actual->modificaciones()->exists()
                 || $actual->informesSupervision()->exists()
-                || $actual->pagos()->exists();
+                || $actual->pagos()->exists()
+                || $actual->obligaciones()->exists();
             if ($conRegistros) {
                 throw new ReglaNegocioException(self::CON_REGISTROS);
             }
@@ -393,6 +398,8 @@ final class ContratosService
             ),
             // Fase 7C: días sin informe de supervisión (una consulta si está en ejecución).
             'aviso_informe' => $this->informes->avisoDe($contrato),
+            // Fase 8B: obligaciones vencidas y pendientes (una consulta).
+            ...$this->obligaciones->datosDeContrato($contrato->id, $contrato->estado),
             'anticipo' => (bool) $contrato->anticipo,
             'porcentaje_anticipo' => $this->entero($contrato->porcentaje_anticipo),
             'avance_fisico' => $this->entero($contrato->avance_fisico),
@@ -503,6 +510,18 @@ final class ContratosService
     public function agregarPagado(iterable $filas): void
     {
         PagosContrato::agregarPagado($filas);
+    }
+
+    /**
+     * Completa las filas de contratos de los listados (consultas con DB::table que traen el id y el
+     * estado) con `aviso_obligaciones` y `obligaciones_pendientes` (ObligacionesContrato): una sola
+     * consulta para todas las filas, ninguna sin filas.
+     *
+     * @param iterable<object> $filas
+     */
+    public function agregarAvisoObligaciones(iterable $filas): void
+    {
+        $this->obligaciones->agregarAviso($filas);
     }
 
     /**
@@ -624,6 +643,7 @@ final class ContratosService
         $this->agregarAvisoCierre($filas);
         $this->agregarAvisoSuspension($filas);
         $this->agregarAvisoInforme($filas);
+        $this->agregarAvisoObligaciones($filas);
         $this->agregarPagado($filas);
 
         return $filas->map(fn ($f) => [
@@ -651,13 +671,15 @@ final class ContratosService
             'aviso_cierre' => $f->aviso_cierre,
             'aviso_suspension' => $f->aviso_suspension,
             'aviso_informe' => $f->aviso_informe,
+            'aviso_obligaciones' => $f->aviso_obligaciones,
+            'obligaciones_pendientes' => $f->obligaciones_pendientes,
             'secop_id_contrato' => $f->secop_id_contrato,
             'updated_at' => $f->updated_at,
         ])->all();
     }
 
     /**
-     * El contrato con la misma forma que un elemento de GET /listarContratos (con `aviso_proceso`, `aviso_cierre`, `aviso_suspension` y `aviso_informe`),
+     * El contrato con la misma forma que un elemento de GET /listarContratos (con `aviso_proceso`, `aviso_cierre`, `aviso_suspension`, `aviso_informe`, `aviso_obligaciones` y `obligaciones_pendientes`),
      * más `proyecto_nombre`, o null si no existe.
      */
     public function detalle(int $id): ?object
@@ -675,6 +697,7 @@ final class ContratosService
         $this->agregarAvisoCierre($filas);
         $this->agregarAvisoSuspension($filas);
         $this->agregarAvisoInforme($filas);
+        $this->agregarAvisoObligaciones($filas);
         $this->agregarPagado($filas);
         $this->agregarDetalle($filas);
 

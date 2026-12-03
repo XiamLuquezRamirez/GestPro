@@ -95,7 +95,10 @@ class ContratosBusquedaApiTest extends TestCase
                 'pagado', 'porcentaje_pagado',
                 'tipo_contrato', 'proyecto', 'proceso', 'aviso_proceso', 'aviso_cierre',
                 // Fase 7B: aviso de suspensión; fase 7C: aviso de informe de supervisión.
-                'aviso_suspension', 'aviso_informe', 'secop_id_contrato', 'updated_at'],
+                'aviso_suspension', 'aviso_informe',
+                // Fase 8B: obligaciones vencidas y pendientes.
+                'aviso_obligaciones', 'obligaciones_pendientes',
+                'secop_id_contrato', 'updated_at'],
             array_keys($fila),
         );
         $this->assertSame($c->id, $fila['id']);

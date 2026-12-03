@@ -122,6 +122,8 @@ class ProyectoController extends Controller
         app(ContratosService::class)->agregarAvisoSuspension($todos);
         // Fase 7C: días sin informe de supervisión (una consulta).
         app(ContratosService::class)->agregarAvisoInforme($todos);
+        // Fase 8B: obligaciones vencidas y pendientes (una consulta).
+        app(ContratosService::class)->agregarAvisoObligaciones($todos);
         // Fase 8A: lo pagado de cada contrato y de cada acta (una consulta para cada cosa).
         app(ContratosService::class)->agregarPagado($todos);
         PagosContrato::agregarPagadoActas($todos);
@@ -1200,6 +1202,7 @@ class ProyectoController extends Controller
         app(ContratosService::class)->agregarAvisoCierre($contratos);
         app(ContratosService::class)->agregarAvisoSuspension($contratos);
         app(ContratosService::class)->agregarAvisoInforme($contratos);
+        app(ContratosService::class)->agregarAvisoObligaciones($contratos);
         app(ContratosService::class)->agregarPagado($contratos);
         app(ContratosService::class)->agregarDetalle($contratos);
 

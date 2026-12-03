@@ -110,4 +110,10 @@ class Contrato extends Model
     {
         return $this->hasMany(PagoContrato::class, 'contrato_id');
     }
+
+    /** Fase 8B: las obligaciones (sin peso: no cuentan en ningún avance). */
+    public function obligaciones(): HasMany
+    {
+        return $this->hasMany(ObligacionContrato::class, 'contrato_id');
+    }
 }

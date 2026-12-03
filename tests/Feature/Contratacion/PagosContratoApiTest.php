@@ -892,7 +892,7 @@ class PagosContratoApiTest extends TestCase
         $this->crear($c, ['concepto' => 'anticipo', 'valor' => '10'])->assertCreated();
 
         $this->como()->postJson('/GestPro/eliminarContrato', ['id' => $c->id])->assertUnprocessable()
-            ->assertJsonPath('mensaje', 'Este contrato tiene actas, actividades, modificaciones, informes o pagos: anúlalo en vez de eliminarlo.');
+            ->assertJsonPath('mensaje', 'Este contrato tiene actas, actividades, modificaciones, informes, pagos u obligaciones: anúlalo en vez de eliminarlo.');
 
         $this->assertNotNull(Contrato::find($c->id));
         $this->assertSame(1, PagoContrato::count());
