@@ -24,7 +24,9 @@ use Illuminate\Support\Facades\DB;
  *   aprobada, en un expediente en borrador: vencida si su fecha programada ya pasó (aunque esté
  *   completa); próxima si cae entre hoy y hoy + dias_proxima; si no, completa (lista para
  *   revisar) si lo está, o al día con una fecha más lejana y sin fecha si no tiene. Un expediente
- *   cerrado no avisa vencimientos: sus etapas sin aprobar quedan completas o sin completar.
+ *   cerrado no avisa vencimientos: sus etapas sin aprobar quedan completas o sin completar. Una
+ *   etapa sin requisitos que cuenten (todos opcionales o no aplica) avisa `sin_requisitos`: no se
+ *   puede aprobar, así que no vence ni es próxima aunque tenga una fecha programada.
  * - Del proceso: en un estado final (celebrado, desierto, cancelado, revocado) no cuenta etapas
  *   vencidas ni próximas: ya terminó. El cierre es próximo si su fecha de cierre cae entre hoy y hoy + dias_proxima, y
  *   vencido si ya pasó, mientras siga en preparación o publicado. Está sin actualización si desde
@@ -55,6 +57,8 @@ final class AvisosContratacion
     public const SIN_COMPLETAR = 'sin_completar';
     /** Etapa aprobada en su revisión: ya no avisa. */
     public const APROBADA = 'aprobada';
+    /** Etapa sin requisitos que cuenten: no se aprueba, así que no vence ni es próxima. */
+    public const SIN_REQUISITOS = 'sin_requisitos';
 
     /** Estados visibles de la revisión de una etapa. */
     public const REVISION_PENDIENTE = 'pendiente';
@@ -119,6 +123,9 @@ final class AvisosContratacion
     {
         if ($aprobada) {
             return self::APROBADA;
+        }
+        if ($avance['total'] === 0) {
+            return self::SIN_REQUISITOS;
         }
         $completa = $this->completa($avance);
         if (! $vigila) {

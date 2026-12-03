@@ -275,6 +275,30 @@ class CronogramaEtapasApiTest extends TestCase
         $this->assertSame(['vencida', 'vencida', 'vencida'], array_column($this->leer($expediente)->json('avance_por_etapa'), 'alerta'));
     }
 
+    public function test_una_etapa_sin_requisitos_que_cuenten_no_vence_ni_se_cuenta(): void
+    {
+        // La fecha se programó cuando la etapa tenía requisitos; después su único requisito quedó
+        // en «No aplica». Sin requisitos no se puede aprobar: no debe quedar vencida para siempre.
+        $expediente = $this->expediente();
+        $this->fechas($expediente, 'cierre', ['fecha_programada' => '2026-11-18'])->assertOk()
+            ->assertJsonPath('etapa.alerta', 'vencida');
+        $this->como()->postJson("/GestPro/expedientes/{$expediente->id}/requisitos/{$this->fila($expediente, 'Acta de cierre')->id}/no-aplica", ['justificacion' => 'No hubo cierre.'])
+            ->assertOk();
+
+        $r = $this->leer($expediente);
+        $cierre = $this->deEtapa($r->json('avance_por_etapa'), 'cierre');
+        $this->assertSame(0, $cierre['total']);
+        $this->assertSame('sin_requisitos', $cierre['alerta']);
+        $this->assertSame('sin_requisitos', $cierre['revision']['estado']);
+        $r->assertJsonPath('avisos.etapas_vencidas', 0)->assertJsonPath('avisos.etapas_proximas', 0);
+
+        // Con la fecha en los próximos días tampoco es próxima.
+        $this->travelTo('2026-11-16 08:00:00');
+        $r = $this->leer($expediente);
+        $this->assertSame('sin_requisitos', $this->deEtapa($r->json('avance_por_etapa'), 'cierre')['alerta']);
+        $r->assertJsonPath('avisos.etapas_proximas', 0);
+    }
+
     public function test_un_expediente_cerrado_no_avisa_vencimientos(): void
     {
         $expediente = $this->expediente();
