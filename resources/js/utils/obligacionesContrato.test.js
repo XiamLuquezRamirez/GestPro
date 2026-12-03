@@ -254,7 +254,8 @@ describe('vencidas, orden y resumen', () => {
         const delLiquidado = lista.map((o) => ({ ...o, vencida: false }));
         expect(resumenObligaciones(delLiquidado, HOY).vencidas).toBe(0);
         expect(filtrarObligaciones(delLiquidado, 'vencidas', HOY)).toEqual([]);
-        expect(textoFechaObligacion(delLiquidado.find((o) => o.id === 4), HOY)).toBe('Vence el 20/11/2026');
+        // Sin aviso de vencida, pero la fecha ya pasó: ni "Venció" ni "Vence el" (que suena a futuro).
+        expect(textoFechaObligacion(delLiquidado.find((o) => o.id === 4), HOY)).toBe('Fecha límite: 20/11/2026');
         // El resumen de la API (vencidas 0) y el aviso (null): sin indicador en la pestaña.
         expect(textoVencidasPestana({ total: 6, pendientes: 4, vencidas: 0 }, null)).toBeNull();
     });

@@ -251,7 +251,8 @@ export const filtrarObligaciones = (lista, filtro, hoy) => {
 
 /**
  * La fecha que se muestra en cada obligación: "Venció el 20/11/2026" (pendiente vencida), "Vence
- * hoy", "Vence el 10/12/2026", "Cumplida el 25/11/2026", "Fecha límite: 20/11/2026" (no aplica) o
+ * hoy", "Vence el 10/12/2026", "Cumplida el 25/11/2026", "Fecha límite: 20/11/2026" (no aplica, o
+ * pendiente con la fecha pasada en un contrato anulado o liquidado, que no la cuenta como vencida) o
  * "Sin fecha límite".
  */
 export const textoFechaObligacion = (obligacion, hoy) => {
@@ -260,6 +261,7 @@ export const textoFechaObligacion = (obligacion, hoy) => {
     if (!limite) return 'Sin fecha límite';
     if (obligacion?.estado !== PENDIENTE) return `Fecha límite: ${textoFecha(limite)}`;
     if (vencida(obligacion, hoy)) return `Venció el ${textoFecha(limite)}`;
+    if (limite < hoy) return `Fecha límite: ${textoFecha(limite)}`;
     if (limite === hoy) return 'Vence hoy';
     return `Vence el ${textoFecha(limite)}`;
 };
