@@ -134,6 +134,8 @@ const ContratoEditor = ({
     const [procesosContrato, setProcesosContrato] = useState(procesosIniciales);
 
     const [anexos, setAnexos] = useState(() => anexosDelContrato(contrato));
+    // Cambia al agregar un anexo, para vaciar el campo de archivo.
+    const [archivoAnexoKey, setArchivoAnexoKey] = useState(0);
     const [formAnexo, setFormAnexo] = useState(ANEXO_VACIO);
 
     const [actasFinancieras, setActasFinancieras] = useState(contrato?.avancesFinancieros || []);
@@ -367,85 +369,73 @@ const ContratoEditor = ({
         }
     };
 
-    // Agregar anexo
+    // Agregar anexo. En un contrato guardado queda guardado al momento (con su historial); en uno
+    // nuevo se sube el archivo y el anexo se guarda con el contrato.
     const handleAddAnexo = async () => {
         if (!formAnexo.descripcion || !formAnexo.archivo) {
             Swal.fire({ icon: 'warning', title: 'La descripción y el archivo son obligatorios' });
             return;
         }
 
+        const formData = new FormData();
+        formData.append('archivo', formAnexo.archivo);
+        formData.append('descripcion', formAnexo.descripcion);
+        const multipart = { headers: { 'Content-Type': 'multipart/form-data' } };
+
         try {
-            // Crear FormData para enviar el archivo
-            const formData = new FormData();
-            formData.append('archivo', formAnexo.archivo);
-            formData.append('descripcion', formAnexo.descripcion);
+            if (editingContrato?.id) {
+                const response = await axios.post(`/contratos/${editingContrato.id}/anexos`, formData, multipart);
+                setAnexos(prev => [...prev, ...anexosDelContrato({ anexos: [response.data.anexo] })]);
+                setFormAnexo(ANEXO_VACIO);
+                setArchivoAnexoKey(n => n + 1);
+                recargar(editingContrato.id);
+                Swal.fire({ icon: 'success', title: 'Anexo guardado' });
+                return;
+            }
 
-            // Subir archivo al servidor
-            const response = await axios.post('/subirAnexo', formData, {
-                headers: {
-                    'Content-Type': 'multipart/form-data',
-                }
-            });
-
+            const response = await axios.post('/subirAnexo', formData, multipart);
             if (response.data.success) {
-                const nuevoAnexo = {
-                    id: Date.now(),
+                setAnexos(prev => [...prev, {
+                    id: `pendiente-${Date.now()}`,
                     descripcion: formAnexo.descripcion,
                     nombreArchivo: formAnexo.archivo.name,
                     rutaArchivo: response.data.ruta,
-                    fecha: new Date().toISOString().split('T')[0]
-                };
-
-                setAnexos(prev => [...prev, nuevoAnexo]);
+                    fecha: new Date().toISOString().split('T')[0],
+                }]);
                 setFormAnexo(ANEXO_VACIO);
-
-                Swal.fire({
-                    icon: 'success',
-                    title: 'Anexo agregado correctamente',
-                    text: response.data.mensaje
-                });
+                setArchivoAnexoKey(n => n + 1);
+                Swal.fire({ icon: 'success', title: 'Anexo agregado', text: 'Se guardará con el contrato al pulsar «Guardar Contrato».' });
             } else {
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Error al subir el archivo',
-                    text: response.data.mensaje
-                });
+                Swal.fire({ icon: 'error', title: 'Error al subir el archivo', text: response.data.mensaje });
             }
         } catch (error) {
             console.error('Error al subir anexo:', error);
             Swal.fire({
                 icon: 'error',
                 title: 'Error al subir el archivo',
-                text: error.response?.data?.mensaje || 'Error interno del servidor'
+                text: mensajeApi(error) || 'Error interno del servidor'
             });
         }
     };
 
-    // Eliminar anexo
+    // Eliminar anexo: uno guardado se elimina en el servidor; uno de un contrato nuevo, aún sin
+    // guardar, solo se quita de la lista.
     const handleDeleteAnexo = async (id) => {
+        if (!editingContrato?.id) {
+            setAnexos(prev => prev.filter(anexo => anexo.id !== id));
+            return;
+        }
         try {
-            const response = await axios.post('/eliminarAnexo', { id: id });
-
-            if (response.data.success) {
-                setAnexos(prev => prev.filter(anexo => anexo.id !== id));
-                Swal.fire({
-                    icon: 'success',
-                    title: 'Anexo eliminado correctamente',
-                    text: response.data.mensaje
-                });
-            } else {
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Error al eliminar el anexo',
-                    text: response.data.mensaje
-                });
-            }
+            await axios.delete(`/anexos-contrato/${id}`);
+            setAnexos(prev => prev.filter(anexo => anexo.id !== id));
+            recargar(editingContrato.id);
+            Swal.fire({ icon: 'success', title: 'Anexo eliminado' });
         } catch (error) {
             console.error('Error al eliminar anexo:', error);
             Swal.fire({
                 icon: 'error',
                 title: 'Error al eliminar el anexo',
-                text: error.response?.data?.mensaje || 'Error interno del servidor'
+                text: mensajeApi(error) || 'Error interno del servidor'
             });
         }
     };
@@ -662,14 +652,14 @@ const ContratoEditor = ({
         setFormContrato(prev => (prev.avance_financiero === porcentaje ? prev : { ...prev, avance_financiero: porcentaje }));
     }, [actasFinancieras, formContrato.valor_inicial, editingContrato]);
 
-    // Calcular avance físico: suma ponderada de (peso x último % de ejecución) de cada actividad
-    const handleCalcularAvanceFisico = () => {
-        if (actividades.length === 0) {
-            Swal.fire({ icon: 'warning', title: 'No hay actividades de avance físico registradas' });
-            return;
-        }
-        setFormContrato(prev => ({ ...prev, avance_fisico: avanceFisicoDeActividades(actividades) }));
-    };
+    // Avance físico: suma ponderada (peso x último % de ejecución) de las actividades. El servidor
+    // lo guarda al cambiar las actividades o sus avances; aquí solo se muestra. Sin actividades,
+    // el contrato conserva el que tenía.
+    useEffect(() => {
+        if (actividades.length === 0) return;
+        const porcentaje = avanceFisicoDeActividades(actividades);
+        setFormContrato(prev => (prev.avance_fisico === porcentaje ? prev : { ...prev, avance_fisico: porcentaje }));
+    }, [actividades]);
 
     // Primer contrato de un proceso adjudicado: se propone pasar el proceso a celebrado.
     const proponerProcesoCelebrado = async (guardado) => {
@@ -729,7 +719,8 @@ const ContratoEditor = ({
         try {
             respuesta = await axios.post('/guardarContrato', {
                 formContrato: datosContrato(formContrato, editingContrato),
-                anexos: anexosParaGuardar(anexos),
+                // Los de un contrato guardado ya están guardados: null los conserva.
+                anexos: editingContrato ? null : anexosParaGuardar(anexos),
             });
         } catch (error) {
             if (esEdicionDesactualizada(error)) {
@@ -992,7 +983,7 @@ const ContratoEditor = ({
     // de cierre, espera a que no haya cambios sin guardar. Solo se elimina la última (lo dice el 422).
     const eliminarModificacion = async (mod) => {
         const esSuspension = mod.tipo === 'suspension';
-        if (esSuspension && cambiosSinGuardar(formContrato, editingContrato, anexos)) {
+        if (esSuspension && cambiosSinGuardar(formContrato, editingContrato)) {
             Swal.fire({ icon: 'warning', title: NOTA_CAMBIOS_SIN_GUARDAR, text: 'Eliminar una suspensión cambia el contrato: guarda o descarta lo que escribiste antes.' });
             return;
         }
@@ -1063,7 +1054,7 @@ const ContratoEditor = ({
     const suspension = accionesSuspension(editingContrato);
     const conSuspensionAbierta = suspensionAbierta(editingContrato) !== null;
     const ofreceAcciones = puedeEditar && (cierre.terminar || cierre.liquidar || suspension.suspender || suspension.reiniciar);
-    const conCambios = ofreceAcciones && cambiosSinGuardar(formContrato, editingContrato, anexos);
+    const conCambios = ofreceAcciones && cambiosSinGuardar(formContrato, editingContrato);
     // Un contrato guardado sin estado válido no se termina hasta elegirlo y guardarlo.
     const notaSinEstado = ofreceAcciones ? notaSinEstadoCierre(editingContrato) : null;
     const notaSuspension = puedeEditar ? notaSuspensionCierre(editingContrato) : null;
@@ -1401,12 +1392,7 @@ const ContratoEditor = ({
                             </div>
                             <div className="form-row">
                                 {campoContrato('avance_financiero', 'Avance Financiero', <input type="text" disabled {...controlContrato('avance_financiero')} />)}
-                                {campoContrato('avance_fisico', 'Avance Físico', (
-                                    <div className="avance-fisico-container">
-                                        <input type="text" disabled {...controlContrato('avance_fisico')} />
-                                        {puedeEditar && <button type="button" className="btn-calcular-avance" title='Calcular Avance Físico' onClick={handleCalcularAvanceFisico}><FontAwesomeIcon icon={faCalculator} /></button>}
-                                    </div>
-                                ))}
+                                {campoContrato('avance_fisico', 'Avance Físico', <input type="text" disabled {...controlContrato('avance_fisico')} />)}
                             </div>
                             <div className="form-row">
                                 <div className="form-group anticipo-group">
@@ -1450,7 +1436,9 @@ const ContratoEditor = ({
                 {contratoActiveTab === 'anexos' && (
                     <div className="contratos-modal-section">
                         <p className="contratos-info">
-                            Gestione los anexos del contrato. Puede agregar y eliminar documentos relacionados.
+                            {editingContrato
+                                ? 'Agrega o elimina los documentos del contrato: cada cambio queda guardado al momento.'
+                                : 'Agrega los documentos del contrato: se guardan con él al pulsar «Guardar Contrato».'}
                         </p>
 
                         {/* Formulario para agregar anexo */}
@@ -1472,6 +1460,7 @@ const ContratoEditor = ({
                                     <div className="form-group">
                                         <label htmlFor="archivo_anexo">Archivo *</label>
                                         <input
+                                            key={archivoAnexoKey}
                                             type="file"
                                             id="archivo_anexo"
                                             name="archivo"

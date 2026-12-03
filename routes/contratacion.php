@@ -6,6 +6,7 @@
  * estas rutas exigen JWT; aquí solo se agrega el permiso de escritura.
  */
 
+use App\Http\Controllers\AnexoContratoController;
 use App\Http\Controllers\ContratoController;
 use App\Http\Controllers\InformeSupervisionController;
 use App\Http\Controllers\ObligacionContratoController;
@@ -104,6 +105,14 @@ Route::middleware('can:editar-datos')->group(function () {
     Route::delete('/pagos-contrato/{pago}', [PagoContratoController::class, 'destroy'])
         ->whereNumber('pago')
         ->name('pagos-contrato.destroy');
+
+    // Anexos de un contrato guardado: agregar (con el archivo) y eliminar, al momento.
+    Route::post('/contratos/{contrato}/anexos', [AnexoContratoController::class, 'store'])
+        ->whereNumber('contrato')
+        ->name('contratos.anexos.store');
+    Route::delete('/anexos-contrato/{anexo}', [AnexoContratoController::class, 'destroy'])
+        ->whereNumber('anexo')
+        ->name('anexos-contrato.destroy');
 
     // Obligaciones (fase 8B): registrar, editar (POST: puede traer el archivo) y eliminar.
     Route::post('/contratos/{contrato}/obligaciones', [ObligacionContratoController::class, 'store'])

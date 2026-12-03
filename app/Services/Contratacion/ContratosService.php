@@ -43,7 +43,9 @@ use Illuminate\Validation\ValidationException;
  *   su monto (R9). Al crear el primer contrato de un proceso adjudicado se propone pasarlo a
  *   celebrado.
  * - Editar trae `actualizado`, el updated_at que tenía el formulario: si ya no es el de la fila,
- *   se rechaza (409). Cambiar los anexos también cambia la versión. Registrar o quitar una modificación recalcula sin cambiar la versión: no
+ *   se rechaza (409). Cambiar los anexos aquí también cambia la versión (la pantalla ya no lo hace
+ *   en un contrato guardado: agrega y elimina cada anexo al momento con AnexosContrato, y envía
+ *   `anexos: null`). Registrar o quitar una modificación recalcula sin cambiar la versión: no
  *   toca lo que edita el formulario.
  * - No se elimina un contrato con actas (financieras o físicas), actividades, modificaciones o
  *   informes de supervisión: se anula. Al eliminar se borran sus anexos, las filas y los archivos.
@@ -352,6 +354,34 @@ final class ContratosService
             'porcentaje_adicionado' => round($porcentaje, 2),
             'supera_limite' => $porcentaje > 50,
         ];
+    }
+
+    /**
+     * Guarda el avance físico del contrato desde sus actividades: la suma de peso × último % de
+     * ejecución (el del avance más reciente por fecha) / 100, redondeada; la misma fórmula de la
+     * pantalla (avanceFisicoDeActividades). Un contrato sin actividades conserva el que tenía. No
+     * cambia la versión del contrato (updated_at). Devuelve el avance físico que queda.
+     */
+    public function recalcularAvanceFisico(int $contratoId): ?int
+    {
+        $actividades = DB::table('actividades_contrato')->where('contrato_id', $contratoId)->get(['id', 'peso']);
+        if ($actividades->isEmpty()) {
+            return $this->entero(DB::table('contratos')->where('id', $contratoId)->value('avance_fisico'));
+        }
+
+        $suma = 0.0;
+        foreach ($actividades as $actividad) {
+            $ultimo = DB::table('actividad_avances')->where('actividad_id', $actividad->id)
+                ->orderBy('fecha', 'desc')->orderBy('id', 'desc')->value('porcentaje_ejecucion');
+            $suma += ((float) ($actividad->peso ?? 0) / 100) * (float) ($ultimo ?? 0);
+        }
+        // Como Math.round de la pantalla: la mitad sube.
+        $avance = (int) floor($suma + 0.5);
+
+        // Con el constructor de consultas, no con el modelo: así no cambia updated_at.
+        DB::table('contratos')->where('id', $contratoId)->update(['avance_fisico' => $avance]);
+
+        return $avance;
     }
 
     public function presentar(Contrato $contrato): array

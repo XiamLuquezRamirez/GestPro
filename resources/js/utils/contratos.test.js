@@ -878,38 +878,37 @@ describe('erroresCierre', () => {
 describe('cambiosSinGuardar', () => {
     const anexos = [{ id: 1, descripcion: 'Póliza', nombre_archivo: 'p.pdf', ruta_archivo: 'anexos_contratos/p.pdf', fecha: '2026-01-05' }];
     const contrato = { ...presentado, anexos };
-    const delContrato = anexosDelContrato(contrato);
 
     it('el formulario recién abierto no tiene cambios, del listado o de presentar', () => {
-        expect(cambiosSinGuardar(formularioContrato(contrato), contrato, delContrato)).toBe(false);
-        expect(cambiosSinGuardar(formularioContrato({ ...listado, anexos }), { ...listado, anexos }, delContrato)).toBe(false);
+        expect(cambiosSinGuardar(formularioContrato(contrato), contrato)).toBe(false);
+        expect(cambiosSinGuardar(formularioContrato({ ...listado, anexos }), { ...listado, anexos })).toBe(false);
     });
 
     it('un campo escrito es un cambio; volver a lo guardado, no', () => {
         const formulario = formularioContrato(contrato);
-        expect(cambiosSinGuardar({ ...formulario, objeto: 'Otro objeto' }, contrato, delContrato)).toBe(true);
-        expect(cambiosSinGuardar({ ...formulario, objeto: 'Construcción del puente ' }, contrato, delContrato)).toBe(false);
-        expect(cambiosSinGuardar({ ...formulario, valor_inicial: '1.500.000,5' }, contrato, delContrato)).toBe(false);
-        expect(cambiosSinGuardar({ ...formulario, estado: 'suspendido' }, contrato, delContrato)).toBe(true);
+        expect(cambiosSinGuardar({ ...formulario, objeto: 'Otro objeto' }, contrato)).toBe(true);
+        expect(cambiosSinGuardar({ ...formulario, objeto: 'Construcción del puente ' }, contrato)).toBe(false);
+        expect(cambiosSinGuardar({ ...formulario, valor_inicial: '1.500.000,5' }, contrato)).toBe(false);
+        expect(cambiosSinGuardar({ ...formulario, estado: 'suspendido' }, contrato)).toBe(true);
     });
 
-    it('el avance financiero que se recalcula solo con las actas no cuenta como cambio', () => {
-        expect(cambiosSinGuardar({ ...formularioContrato(contrato), avance_financiero: 31.5 }, contrato, delContrato)).toBe(false);
+    it('los avances que se recalculan solos (actas y actividades) no cuentan como cambio', () => {
+        expect(cambiosSinGuardar({ ...formularioContrato(contrato), avance_financiero: 31.5 }, contrato)).toBe(false);
+        expect(cambiosSinGuardar({ ...formularioContrato(contrato), avance_fisico: 35 }, contrato)).toBe(false);
     });
 
     it('lo copiado de SECOP II o una desvinculación pendiente son cambios', () => {
-        expect(cambiosSinGuardar({ ...formularioContrato(contrato), secop_consultado: true }, contrato, delContrato)).toBe(true);
-        expect(cambiosSinGuardar({ ...formularioContrato(contrato), secop_desvincular: true }, contrato, delContrato)).toBe(true);
+        expect(cambiosSinGuardar({ ...formularioContrato(contrato), secop_consultado: true }, contrato)).toBe(true);
+        expect(cambiosSinGuardar({ ...formularioContrato(contrato), secop_desvincular: true }, contrato)).toBe(true);
     });
 
-    it('un anexo subido que el contrato no tiene es un cambio; uno eliminado ya se guardó', () => {
-        const nuevo = { id: 1700000000000, descripcion: 'Acta', nombreArchivo: 'a.pdf', rutaArchivo: 'anexos_contratos/a.pdf', fecha: '2026-11-19' };
-        expect(cambiosSinGuardar(formularioContrato(contrato), contrato, [...delContrato, nuevo])).toBe(true);
-        expect(cambiosSinGuardar(formularioContrato(contrato), contrato, [])).toBe(false);
+    it('los anexos no cuentan: en un contrato guardado se guardan al momento', () => {
+        const nuevo = { id: 7, descripcion: 'Acta', nombre_archivo: 'a.pdf', ruta_archivo: 'anexos_contratos/a.pdf', fecha: '2026-12-03' };
+        expect(cambiosSinGuardar(formularioContrato(contrato), { ...contrato, anexos: [...anexos, nuevo] })).toBe(false);
     });
 
     it('sin contrato guardado, false', () => {
-        expect(cambiosSinGuardar(contratoVacio(), null, [])).toBe(false);
+        expect(cambiosSinGuardar(contratoVacio(), null)).toBe(false);
     });
 });
 

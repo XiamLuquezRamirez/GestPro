@@ -701,24 +701,23 @@ export const contratoTrasCierre = (abierto, presentado) => ({
     updated_at: presentado.updated_at,
 });
 
-// Campos que no cuentan como cambio: el avance financiero se recalcula solo con las actas.
-const SIN_COMPARAR = ['avance_financiero'];
+// Campos que no cuentan como cambio: el avance financiero se recalcula solo con las actas, y el
+// físico con las actividades (el servidor ya lo guardó).
+const SIN_COMPARAR = ['avance_financiero', 'avance_fisico'];
 
 /**
  * Si el formulario del contrato guardado tiene cambios sin guardar: lo que se enviaría a
- * /guardarContrato difiere de lo del contrato (sin el avance financiero, que se recalcula solo),
- * o hay anexos subidos que el contrato aún no tiene (los eliminados ya se borraron en el
- * servidor). Un contrato nuevo (sin `contrato`) no cuenta.
+ * /guardarContrato difiere de lo del contrato (sin los avances, que se recalculan solos). Los
+ * anexos de un contrato guardado se guardan al momento: no cuentan. Un contrato nuevo (sin
+ * `contrato`) no cuenta.
  */
-export const cambiosSinGuardar = (formulario, contrato, anexos = []) => {
+export const cambiosSinGuardar = (formulario, contrato) => {
     if (!contrato) return false;
     // El valor se compara en centavos: "1500000.5" y "1500000.50" son el mismo.
     const comparable = (datos) => JSON.stringify(Object.fromEntries(Object.entries(datos)
         .filter(([campo]) => !SIN_COMPARAR.includes(campo))
         .map(([campo, valor]) => [campo, campo === 'valor_inicial' ? String(centavos(valor)) : valor])));
-    if (comparable(datosContrato(formulario, contrato)) !== comparable(datosContrato(formularioContrato(contrato), contrato))) return true;
-    const guardados = new Set((contrato.anexos ?? []).map((anexo) => String(anexo.id)));
-    return (anexos ?? []).some((anexo) => !guardados.has(String(anexo.id)));
+    return comparable(datosContrato(formulario, contrato)) !== comparable(datosContrato(formularioContrato(contrato), contrato));
 };
 
 // SECOP II quiere sacar de suspendido un contrato con una suspensión abierta (eso lo hace «Reiniciar»).
