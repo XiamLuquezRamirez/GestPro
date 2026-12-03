@@ -47,8 +47,8 @@ const Estadisticas = ({ proyectos }) => {
     });
 
     const cadena = calcularCadenaPresupuestal(proyectosFiltrados);
-    // La barra más larga define la escala visual; las otras dos se leen en proporción.
-    const maxCadena = Math.max(cadena.planeado, cadena.contratado, cadena.ejecutado);
+    // La barra más larga define la escala visual; las otras se leen en proporción.
+    const maxCadena = Math.max(cadena.planeado, cadena.contratado, cadena.ejecutado, cadena.pagado);
     const anchoBarra = (valor) => (maxCadena > 0 ? `${(valor / maxCadena) * 100}%` : '0%');
     const hayFiltroActivo = Boolean(filtro.municipio || filtro.fase || filtro.estado || filtro.fechaDesde || filtro.fechaHasta);
 
@@ -209,6 +209,16 @@ const Estadisticas = ({ proyectos }) => {
                             detalle={cadena.pctEjecutado !== null ? `(${cadena.pctEjecutado}% de lo contratado)` : null}
                             ancho={anchoBarra(cadena.ejecutado)}
                             clase="ejecutado"
+                        />
+                        {/* Fase 8A: los pagos reales, una medida aparte de lo facturado (R13): no es una
+                            parte del eslabón Ejecutado (el anticipo se paga antes de facturar), así que su
+                            porcentaje es sobre lo contratado y su barra usa la misma escala que las demás. */}
+                        <BarraCadena
+                            titulo="Pagado"
+                            valor={cadena.pagado}
+                            detalle={cadena.pctPagado !== null ? `(${cadena.pctPagado}% de lo contratado)` : null}
+                            ancho={anchoBarra(cadena.pagado)}
+                            clase="pagado"
                         />
                         {cadena.excedente > 0 && (
                             <p className="tb-aviso-linea">

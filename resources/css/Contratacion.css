@@ -188,3 +188,26 @@
     .ct-informes td[data-etiqueta="Periodo"], .ct-informes td[data-etiqueta="Presentado"] { white-space: normal; }
     .ct-informe-resumen { max-width: none; text-align: right; }
 }
+
+/* ---------- Pagos del contrato (fase 8A) ---------- */
+
+.ct-pagos { margin-top: 1.25rem; }
+/* Los totales: tarjetas pequeñas que se acomodan al ancho. */
+.ct-pagos-totales { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .6rem; margin: 0 0 1rem; }
+.ct-pagos-total { padding: .55rem .75rem; background: var(--gp-superficie-2); border: 1px solid var(--gp-linea); border-radius: 6px; }
+.ct-pagos-total dt { font-size: .76rem; color: var(--gp-texto-3); }
+.ct-pagos-total dd { margin: .1rem 0 0; font-family: var(--gp-fuente-datos); font-weight: 600; color: var(--gp-texto); overflow-wrap: anywhere; }
+.ct-pagos-cabecera { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; justify-content: space-between; }
+.ct-pagos-cabecera h4 { margin: 0; }
+.ct-pagos-lista td[data-etiqueta="Fecha"], .ct-pagos-lista td[data-etiqueta="Valor"] { white-space: nowrap; }
+/* Lo que queda por pagar, bajo el valor del diálogo, con "Pagar todo". */
+.ct-pago-saldo { display: flex; flex-wrap: wrap; gap: .2rem .5rem; align-items: baseline; }
+/* Texto solo para lectores de pantalla: el significado de "% pagado" y del "Pagado" de las actas. */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.ct-pagado-acta, .ct-porcentaje-pagado { white-space: nowrap; }
+
+@media (max-width: 720px) {
+    .ct-pagos-cabecera .gp-boton { flex: 1 1 auto; justify-content: center; }
+    .ct-pagos-lista td[data-etiqueta="Fecha"], .ct-pagos-lista td[data-etiqueta="Valor"] { white-space: normal; }
+    .ct-pagado-acta { white-space: normal; }
+}

@@ -45,7 +45,14 @@ export const useInformesSupervision = (contratoId) => {
         }
     }, [contratoId]);
 
-    useEffect(() => { cargar(); }, [cargar]);
+    // `cargar` cambia con el contrato: antes de pedir los del nuevo, fuera los del anterior y su
+    // respuesta pendiente se descarta.
+    useEffect(() => {
+        ++turno.current;
+        setInformes(null);
+        setError(null);
+        cargar();
+    }, [cargar]);
 
     return { informes, error, cargar };
 };

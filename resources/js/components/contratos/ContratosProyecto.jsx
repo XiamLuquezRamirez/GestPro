@@ -7,6 +7,7 @@ import { avisarError } from '../../utils/avisosPlantillas';
 import { chipAvisoSuspension, etiquetaEstadoContrato, textoAvisoCierre, textoAvisoSuspension } from '../../utils/contratos';
 import { textoAvisoInforme, textoFranjaInforme } from '../../utils/informesSupervision';
 import { formatoMoneda } from '../../utils/moneda';
+import { textoPorcentajePagado } from '../../utils/pagosContrato';
 import ContratoEditor, { pedirProcesosProyecto, pedirTiposContrato } from './ContratoEditor';
 import '../../../css/Parametros.css';
 import '../../../css/Contratacion.css';
@@ -145,6 +146,7 @@ const ContratosProyecto = ({ proyecto, onCerrar, onCambio, puedeEditar = true })
                                                     <th>N° Contrato</th>
                                                     <th>Objeto</th>
                                                     <th>Valor</th>
+                                                    <th title="Lo pagado sobre el valor vigente">% pagado<span className="sr-only"> (lo pagado sobre el valor vigente)</span></th>
                                                     <th>Estado</th>
                                                     <th>Anexos</th>
                                                     <th>Acciones</th>
@@ -156,6 +158,7 @@ const ContratosProyecto = ({ proyecto, onCerrar, onCambio, puedeEditar = true })
                                                         <td>{contrato.n_contrato}</td>
                                                         <td>{contrato.objeto}</td>
                                                         <td>{formatoMoneda(Number(contrato.valor))}</td>
+                                                        <td className="ct-porcentaje-pagado">{textoPorcentajePagado(contrato.porcentaje_pagado)}</td>
                                                         <td>
                                                             <span title={textoAvisoSuspension(contrato.aviso_suspension) ?? undefined}>{etiquetaEstadoContrato(contrato.estado)}</span>
                                                             {textoAvisoCierre(contrato.aviso_cierre) && (

@@ -350,6 +350,7 @@ tr:hover > td > .tb-fila-enlace { color: var(--gp-azul-texto); }
 .planeado .tb-cadena-pista span { background: var(--gp-texto-3); }
 .contratado .tb-cadena-pista span { background: var(--gp-azul); }
 .ejecutado .tb-cadena-pista span { background: var(--gp-verde); }
+.pagado .tb-cadena-pista span { background: var(--gp-azul-texto); }
 .tb-aviso-linea { padding: .5rem .75rem; font-size: .84rem; color: var(--gp-ambar); background: var(--gp-ambar-suave); border-left: 3px solid var(--gp-ambar); }
 
 /* ---------- Ventana de proyecto ---------- */

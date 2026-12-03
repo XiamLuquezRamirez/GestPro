@@ -7,6 +7,7 @@ import { datosGenerales, errorDeFicha, esIdProyecto, filaProceso, resumenFormula
 import { estadoDesdeFicha, estadoNuevoContratoDeProyecto, filaContrato, puedeEditarContratos, rutaContrato } from '../utils/contratosModulo';
 import { chipAvisoSuspension, textoAvisoCierre, textoAvisoSuspension } from '../utils/contratos';
 import { textoAvisoInforme, textoFranjaInforme } from '../utils/informesSupervision';
+import { textoPorcentajePagado } from '../utils/pagosContrato';
 import { RUTA_CONTRATOS } from '../utils/navegacion';
 import ChipsAvisosProceso from './ChipsAvisosProceso';
 import ProcesosProyecto from './ProcesosProyecto';
@@ -149,7 +150,7 @@ const Contratos = ({ proyecto, contratos, edita }) => {
     // Como en la lista del módulo Contratos: con el aviso de datos de cierre que faltan, el de
     // suspensión y el de días sin informe de supervisión.
     const filas = contratos.map((c) => ({
-        ...filaContrato(c), avisoCierre: textoAvisoCierre(c.aviso_cierre),
+        ...filaContrato(c), pagado: textoPorcentajePagado(c.porcentaje_pagado), avisoCierre: textoAvisoCierre(c.aviso_cierre),
         avisoSuspension: textoAvisoSuspension(c.aviso_suspension), chipSuspension: chipAvisoSuspension(c.aviso_suspension),
         avisoInforme: textoAvisoInforme(c.aviso_informe), detalleInforme: textoFranjaInforme(c.aviso_informe) ?? undefined,
     }));
@@ -173,6 +174,7 @@ const Contratos = ({ proyecto, contratos, edita }) => {
                                 <th>Valor vigente</th>
                                 <th>Físico</th>
                                 <th>Financiero</th>
+                                <th title="Lo pagado sobre el valor vigente">% pagado<span className="sr-only"> (lo pagado sobre el valor vigente)</span></th>
                             </tr>
                         </thead>
                         <tbody>
@@ -189,6 +191,7 @@ const Contratos = ({ proyecto, contratos, edita }) => {
                                     <td data-etiqueta="Valor vigente" className="numero">{f.valor}</td>
                                     <td data-etiqueta="Físico" className="numero">{f.avanceFisico}</td>
                                     <td data-etiqueta="Financiero" className="numero">{f.avanceFinanciero}</td>
+                                    <td data-etiqueta="% pagado" className="numero">{f.pagado}</td>
                                 </tr>
                             ))}
                         </tbody>

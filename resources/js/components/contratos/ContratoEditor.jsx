@@ -20,6 +20,7 @@ import {
 } from '../../utils/contratos';
 import { opcionesProyecto } from '../../utils/contratosModulo';
 import { contratoTrasInforme } from '../../utils/informesSupervision';
+import { actasTrasPago, contratoTrasPago, textoPagadoActa } from '../../utils/pagosContrato';
 import { formatoMoneda, limpiarMoneda, monedaEnEdicion, numeroDeMoneda } from '../../utils/moneda';
 import { htmlErrores, mensajeApi } from '../../utils/plantillasChecklist';
 import {
@@ -29,6 +30,7 @@ import {
 import { BloqueCierre, DialogoCierre } from './CierreContrato';
 import { DialogoSuspension, FranjaSuspension } from './SuspensionContrato';
 import InformesSupervision, { FranjaInforme, useInformesSupervision } from './InformesSupervision';
+import PagosContrato, { usePagosContrato } from './PagosContrato';
 import { BuscarSecop, DiferenciasSecop } from './SecopContrato';
 import '../../../css/Parametros.css';
 import '../../../css/Contratacion.css';
@@ -87,7 +89,8 @@ export const pedirProcesosProyecto = async (proyectoId) => {
  * - `onCambio()` (opcional): tras terminar, liquidar, suspender o reiniciar el contrato (o eliminar
  *   una suspensión), para que quien lo pinta (y quien
  *   pinta a este) recargue lo suyo: el contrato tiene una versión nueva. También tras registrar,
- *   editar o eliminar un informe de supervisión: cambia su `aviso_informe` (no su versión).
+ *   editar o eliminar un informe de supervisión: cambia su `aviso_informe` (no su versión). Y
+ *   tras registrar, editar o eliminar un pago (fase 8A): cambian su `pagado` y su `porcentaje_pagado`.
  * - `onGuardado(contrato)`: tras guardar (con los avisos ya mostrados); quien lo pinta cierra el editor.
  * - `onCancelar()`: "Cancelar" o "Volver a la lista".
  * - `onOcupado(ocupado)` (opcional): true al empezar a guardar y false al terminar (tras `onGuardado`,
@@ -154,6 +157,11 @@ const ContratoEditor = ({
     // Informes de supervisión (fase 7C): su lista (GET /contratos/{id}/informes; null mientras
     // carga) da la cantidad de la pestaña. No cuentan como cambios sin guardar del formulario.
     const { informes, error: errorInformes, cargar: cargarInformes } = useInformesSupervision(editingContrato?.id);
+    // Pagos reales (fase 8A): la lista y el resumen (GET /contratos/{id}/pagos) dan la columna
+    // "Pagado" de las actas, los totales y la sección «Pagos» de la pestaña Avance Financiero.
+    const {
+        pagos, resumen: resumenPagos, error: errorPagos, cargar: cargarPagos, aplicarResumen: aplicarResumenPagos,
+    } = usePagosContrato(editingContrato?.id);
     // El formulario del último render, para comparar con SECOP II cuando llega la respuesta.
     const formularioActual = useRef(formContrato);
     formularioActual.current = formContrato;
@@ -498,6 +506,7 @@ const ContratoEditor = ({
                 ]);
                 setFormActaFinanciera(ACTA_VACIA);
                 recargar(editingContrato.id);
+                cargarPagos();
                 Swal.fire({ icon: 'success', title: 'Acta agregada correctamente' });
             } else {
                 Swal.fire({
@@ -519,6 +528,7 @@ const ContratoEditor = ({
             if (response.data.success) {
                 setActasFinancieras(prev => prev.filter(acta => acta.id !== id));
                 recargar(editingContrato.id);
+                cargarPagos();
                 Swal.fire({ icon: 'success', title: 'Acta eliminada correctamente' });
             } else {
                 Swal.fire({
@@ -528,8 +538,8 @@ const ContratoEditor = ({
                 });
             }
         } catch (error) {
-            console.error('Error al eliminar acta financiera:', error);
-            Swal.fire({ icon: 'error', title: 'Error al eliminar el acta', text: error.response?.data?.mensaje || 'Error interno del servidor' });
+            // Un acta con pagos responde 422 con `mensaje` ("El acta tiene pagos registrados: elimínalos primero.").
+            Swal.fire({ icon: 'error', title: 'No se eliminó el acta', text: error.response?.data?.mensaje || mensajeApi(error) });
         }
     };
 
@@ -804,6 +814,17 @@ const ContratoEditor = ({
     // quien lo pinta recarga sus listas, para que el chip "Sin informe hace N días" se actualice.
     const alCambiarInformes = (aviso) => {
         setEditingContrato(prev => contratoTrasInforme(prev, aviso));
+        avisarCambio();
+        recargarTrasCierre(editingContrato?.id);
+    };
+
+    // Tras registrar, editar o eliminar un pago (fase 8A): el resumen de la respuesta se aplica ya;
+    // el contrato abierto toma lo pagado y el % pagado (su versión no cambia) y las actas, su
+    // pagado; quien lo pinta recarga sus listas. La sección recarga los pagos.
+    const alCambiarPagos = (resumen) => {
+        aplicarResumenPagos(resumen);
+        setEditingContrato(prev => contratoTrasPago(prev, resumen));
+        setActasFinancieras(prev => actasTrasPago(prev, resumen));
         avisarCambio();
         recargarTrasCierre(editingContrato?.id);
     };
@@ -1574,6 +1595,7 @@ const ContratoEditor = ({
                                                 <th>Valor Facturado</th>
                                                 <th>Valor Presente</th>
                                                 <th>% Ejecutado</th>
+                                                <th title="Lo pagado de lo que el acta tiene por pagar">Pagado<span className="sr-only"> (lo pagado de lo que el acta tiene por pagar)</span></th>
                                                 <th>Archivo</th>
                                                 <th>Acciones</th>
                                             </tr>
@@ -1585,6 +1607,7 @@ const ContratoEditor = ({
                                                     <td>{formatoMoneda(Number(acta.valor_facturado || 0))}</td>
                                                     <td>{formatoMoneda(Number(acta.valor_presente_acta || 0))}</td>
                                                     <td>{acta.porcentaje_ejecutado ? `${acta.porcentaje_ejecutado}%` : '-'}</td>
+                                                    <td className="ct-pagado-acta">{textoPagadoActa(acta, resumenPagos)}</td>
                                                     <td>
                                                         {acta.anexo ? (
                                                             <button type="button" onClick={() => window.open('/' + acta.anexo, '_blank')} className="btn-view-anexo" title="Ver archivo">
@@ -1606,6 +1629,18 @@ const ContratoEditor = ({
                                 </div>
                             )}
                         </div>
+
+                        {/* Pagos reales del contrato (fase 8A) */}
+                        <PagosContrato
+                            contrato={editingContrato}
+                            actas={actasFinancieras}
+                            pagos={pagos}
+                            resumen={resumenPagos}
+                            error={errorPagos}
+                            puedeEditar={puedeEditar}
+                            onRecargar={cargarPagos}
+                            onResumen={alCambiarPagos}
+                        />
                     </div>
                 )}
 
