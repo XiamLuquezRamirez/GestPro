@@ -53,10 +53,14 @@ final class InformesSupervision
 
     public const CARPETA = 'informes_supervision';
 
-    /** Extensiones con que se guarda un archivo (las mismas de la regla `mimes`). */
+    /**
+     * Extensiones con que se guarda un archivo (las mismas de la regla `mimes`). Escrita aquí y no
+     * como ArchivosEnCarpeta::EXTENSIONES: la prueba de informesSupervision.js la lee de este archivo.
+     * Son iguales (PagosContratoApiTest lo comprueba).
+     */
     public const EXTENSIONES = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'jpg', 'jpeg', 'png'];
 
-    public const TIPO_DE_ARCHIVO = 'El archivo debe ser PDF, Word, Excel o una imagen JPG o PNG.';
+    public const TIPO_DE_ARCHIVO = ArchivosEnCarpeta::TIPO_DE_ARCHIVO;
 
     public const NO_EXISTE = 'El informe no existe.';
 
@@ -367,49 +371,24 @@ final class InformesSupervision
     /** El nombre original, recortado al largo de la columna (varchar 255). */
     private static function nombreOriginal(UploadedFile $archivo): string
     {
-        return mb_substr($archivo->getClientOriginalName(), 0, 255);
+        return ArchivosEnCarpeta::nombreOriginal($archivo);
     }
 
-    /**
-     * La extensión con que se guarda: la del cliente en minúsculas, solo si está en EXTENSIONES.
-     * `mimes` mira el contenido, no el nombre: sin esto un PDF llamado x.html quedaría servido
-     * como página desde public/.
-     */
+    /** La extensión con que se guarda (ArchivosEnCarpeta::extensionPermitida). */
     public static function extensionPermitida(UploadedFile $archivo): ?string
     {
-        $extension = strtolower($archivo->getClientOriginalExtension());
-
-        return in_array($extension, self::EXTENSIONES, true) ? $extension : null;
+        return ArchivosEnCarpeta::extensionPermitida($archivo);
     }
 
     /** Mueve el archivo a public/informes_supervision y devuelve su ruta relativa a public/. */
     private function guardarArchivo(UploadedFile $archivo): string
     {
-        $extension = self::extensionPermitida($archivo);
-        if ($extension === null) {
-            throw ValidationException::withMessages(['archivo' => self::TIPO_DE_ARCHIVO]);
-        }
-        $nombre = time() . '_' . uniqid() . '.' . $extension;
-        $carpeta = public_path(self::CARPETA);
-        if (! is_dir($carpeta)) {
-            mkdir($carpeta, 0755, true);
-        }
-        $archivo->move($carpeta, $nombre);
-
-        return self::CARPETA . '/' . $nombre;
+        return (new ArchivosEnCarpeta(self::CARPETA))->guardar($archivo);
     }
 
     /** Borra el archivo de un informe si existe y está dentro de public/informes_supervision. */
     private function borrarArchivo(?string $ruta): void
     {
-        if ($ruta === null) {
-            return;
-        }
-        $carpeta = realpath(public_path(self::CARPETA));
-        $archivo = realpath(public_path($ruta));
-        if ($carpeta !== false && $archivo !== false && is_file($archivo)
-            && str_starts_with($archivo, $carpeta . DIRECTORY_SEPARATOR)) {
-            unlink($archivo);
-        }
+        (new ArchivosEnCarpeta(self::CARPETA))->borrar($ruta);
     }
 }

@@ -8,6 +8,7 @@
 
 use App\Http\Controllers\ContratoController;
 use App\Http\Controllers\InformeSupervisionController;
+use App\Http\Controllers\PagoContratoController;
 use App\Http\Controllers\ProcesoContratacionController;
 use App\Http\Controllers\SecopController;
 use App\Http\Controllers\TableroContratacionController;
@@ -38,6 +39,10 @@ Route::get('/contratos/{contrato}/detalle', [ContratoController::class, 'detalle
 Route::get('/contratos/{contrato}/informes', [InformeSupervisionController::class, 'index'])
     ->whereNumber('contrato')
     ->name('contratos.informes.index');
+// Pagos reales del contrato y su resumen (fase 8A). Ruta de API bajo /GestPro.
+Route::get('/contratos/{contrato}/pagos', [PagoContratoController::class, 'index'])
+    ->whereNumber('contrato')
+    ->name('contratos.pagos.index');
 
 // Vista "Contratación" del tablero: todos los procesos, con filtros. El tablero del SPA es
 // /dashboard?vista=contratacion: esta ruta no coincide con ninguna del SPA.
@@ -83,6 +88,17 @@ Route::middleware('can:editar-datos')->group(function () {
     Route::delete('/informes-supervision/{informe}', [InformeSupervisionController::class, 'destroy'])
         ->whereNumber('informe')
         ->name('informes-supervision.destroy');
+
+    // Pagos (fase 8A): registrar, editar (POST: puede traer el archivo) y eliminar.
+    Route::post('/contratos/{contrato}/pagos', [PagoContratoController::class, 'store'])
+        ->whereNumber('contrato')
+        ->name('contratos.pagos.store');
+    Route::post('/pagos-contrato/{pago}', [PagoContratoController::class, 'update'])
+        ->whereNumber('pago')
+        ->name('pagos-contrato.update');
+    Route::delete('/pagos-contrato/{pago}', [PagoContratoController::class, 'destroy'])
+        ->whereNumber('pago')
+        ->name('pagos-contrato.destroy');
 });
 
 // SECOP II (datos abiertos): consultar para importar contratos. Administrador o Gestor, con

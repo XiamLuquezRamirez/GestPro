@@ -104,4 +104,10 @@ class Contrato extends Model
     {
         return $this->hasMany(InformeSupervision::class, 'contrato_id');
     }
+
+    /** Fase 8A: los pagos reales (de actas y del anticipo). */
+    public function pagos(): HasMany
+    {
+        return $this->hasMany(PagoContrato::class, 'contrato_id');
+    }
 }

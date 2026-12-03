@@ -67,6 +67,9 @@ use Illuminate\Validation\ValidationException;
  * - Fase 7C: los informes de supervisión también impiden eliminar el contrato. presentar(), la
  *   búsqueda, el detalle y los listados por proyecto traen `aviso_informe`
  *   (InformesSupervision::aviso): en los listados, con una sola consulta para todas las filas.
+ * - Fase 8A: los pagos también impiden eliminar el contrato. presentar(), la búsqueda, el detalle y
+ *   los listados por proyecto traen `pagado` y `porcentaje_pagado` (PagosContrato): en los
+ *   listados, con una sola consulta para todas las filas; las actas de agregarDetalle(), `pagado`.
  */
 final class ContratosService
 {
@@ -123,7 +126,7 @@ final class ContratosService
 
     public const DESACTUALIZADO = 'Otra persona cambió este contrato mientras lo editabas. Ciérralo y vuelve a abrirlo para ver lo último.';
 
-    public const CON_REGISTROS = 'Este contrato tiene actas, actividades, modificaciones o informes: anúlalo en vez de eliminarlo.';
+    public const CON_REGISTROS = 'Este contrato tiene actas, actividades, modificaciones, informes o pagos: anúlalo en vez de eliminarlo.';
 
     public const FIN_ANTERIOR = 'La fecha de fin no puede ser anterior a la de inicio.';
 
@@ -136,6 +139,14 @@ final class ContratosService
     public const SUSPENDER_POR_FORMULARIO = 'Para suspender el contrato usa «Suspender».';
 
     public const REINICIAR_POR_FORMULARIO = 'Para reanudar el contrato usa «Reiniciar».';
+
+    // Fase 8A: el anticipo pactado no queda por debajo de lo pagado del anticipo.
+    public const ANTICIPO_POR_DEBAJO = 'Ya se pagaron %s del anticipo: el anticipo pactado no puede quedar por debajo.';
+
+    public const ANTICIPO_CON_PAGOS = 'Ya se pagaron %s del anticipo: elimina esos pagos antes de quitar el anticipo.';
+
+    // Los campos de los que sale el anticipo pactado, en el orden en que se elige dónde va el error.
+    private const CAMPOS_DEL_ANTICIPO = ['anticipo', 'porcentaje_anticipo', 'valor_inicial'];
 
     // Estados a los que solo se llega con su acción (CierreContratos), no con el formulario.
     private const ESTADOS_DE_CIERRE = [Contrato::TERMINADO, Contrato::LIQUIDADO];
@@ -221,6 +232,7 @@ final class ContratosService
             $this->exigirFechas([...$antes, ...$valores], $actual->fecha_terminacion_real?->format('Y-m-d'));
 
             $cambios = array_filter($valores, fn ($valor, string $campo) => $valor !== $antes[$campo], ARRAY_FILTER_USE_BOTH);
+            $this->exigirAnticipoPagado($actual, $antes, $cambios);
             $anexosAntes = $this->anexosDe($actual);
             $anexosDespues = $anexos === null ? $anexosAntes : array_map(fn (array $a) => [
                 'descripcion' => $a['descripcion'],
@@ -262,7 +274,8 @@ final class ContratosService
                 || AvanceFisico::query()->where('contrato_id', $actual->id)->exists()
                 || $actual->actividades()->exists()
                 || $actual->modificaciones()->exists()
-                || $actual->informesSupervision()->exists();
+                || $actual->informesSupervision()->exists()
+                || $actual->pagos()->exists();
             if ($conRegistros) {
                 throw new ReglaNegocioException(self::CON_REGISTROS);
             }
@@ -384,6 +397,8 @@ final class ContratosService
             'porcentaje_anticipo' => $this->entero($contrato->porcentaje_anticipo),
             'avance_fisico' => $this->entero($contrato->avance_fisico),
             'avance_financiero' => $this->entero($contrato->avance_financiero),
+            // Fase 8A: lo pagado, una medida aparte del avance financiero (una consulta).
+            ...PagosContrato::pagadoDeContrato($contrato->id, $contrato->valor),
             'proceso_id' => $this->entero($contrato->proceso_licitacion),
             'proceso' => $contrato->procesoLicitacion ? $this->resumenProceso($contrato->procesoLicitacion) : null,
             'secop_id_contrato' => $contrato->secop_id_contrato,
@@ -479,6 +494,18 @@ final class ContratosService
     }
 
     /**
+     * Completa las filas de contratos de los listados (consultas con DB::table que traen el id y el
+     * valor) con `pagado` y `porcentaje_pagado` (PagosContrato::agregarPagado): una sola consulta
+     * para todas las filas, ninguna sin filas.
+     *
+     * @param iterable<object> $filas
+     */
+    public function agregarPagado(iterable $filas): void
+    {
+        PagosContrato::agregarPagado($filas);
+    }
+
+    /**
      * Lo que avisa el proceso de un contrato en el módulo Contratos: null si no tiene etapas
      * vencidas, ni el cierre vencido, ni está sin actualización.
      *
@@ -540,6 +567,9 @@ final class ContratosService
             }
             $contrato->actividades = $actividades;
         }
+
+        // Fase 8A: lo pagado de cada acta, con una sola consulta para todas.
+        PagosContrato::agregarPagadoActas($filas);
     }
 
     /**
@@ -594,6 +624,7 @@ final class ContratosService
         $this->agregarAvisoCierre($filas);
         $this->agregarAvisoSuspension($filas);
         $this->agregarAvisoInforme($filas);
+        $this->agregarPagado($filas);
 
         return $filas->map(fn ($f) => [
             'id' => (int) $f->id,
@@ -611,6 +642,8 @@ final class ContratosService
             'valor_liquidado' => $f->valor_liquidado,
             'avance_fisico' => $this->entero($f->avance_fisico),
             'avance_financiero' => $this->entero($f->avance_financiero),
+            'pagado' => $f->pagado,
+            'porcentaje_pagado' => $f->porcentaje_pagado,
             'tipo_contrato' => $f->tipo_contrato_id !== null ? ['id' => (int) $f->tipo_contrato_id, 'nombre' => $f->tipo_nombre] : null,
             'proyecto' => $f->proyecto_id !== null ? ['id' => (int) $f->proyecto_id, 'nombre' => $f->proyecto_nombre] : null,
             'proceso' => $f->proceso,
@@ -642,6 +675,7 @@ final class ContratosService
         $this->agregarAvisoCierre($filas);
         $this->agregarAvisoSuspension($filas);
         $this->agregarAvisoInforme($filas);
+        $this->agregarPagado($filas);
         $this->agregarDetalle($filas);
 
         return $fila;
@@ -691,6 +725,35 @@ final class ContratosService
         [$entero, $decimales] = explode('.', (string) $valor->toScale(2, RoundingMode::HALF_UP));
 
         return '$' . number_format((int) $entero, 0, ',', '.') . ',' . $decimales;
+    }
+
+    /**
+     * Si cambia el anticipo, su porcentaje o el valor inicial y el contrato tiene pagos del
+     * anticipo, el nuevo anticipo pactado no queda por debajo de lo pagado (ni se quita el
+     * anticipo). Se llama con el contrato bloqueado: el mismo cerrojo que toman los pagos.
+     */
+    private function exigirAnticipoPagado(Contrato $actual, array $antes, array $cambios): void
+    {
+        $campos = array_values(array_filter(self::CAMPOS_DEL_ANTICIPO, fn (string $c) => array_key_exists($c, $cambios)));
+        if ($campos === []) {
+            return;
+        }
+        $pagado = PagosContrato::pagadoDelAnticipo($actual->id);
+        if (! $pagado->isPositive()) {
+            return;
+        }
+        $despues = [...$antes, ...$cambios];
+        if (! $despues['anticipo']) {
+            throw ValidationException::withMessages([$campos[0] => sprintf(
+                $campos[0] === 'anticipo' ? self::ANTICIPO_CON_PAGOS : self::ANTICIPO_POR_DEBAJO,
+                $this->pesos($pagado)
+            )]);
+        }
+        $pactado = PagosContrato::anticipoPactado(true, $despues['porcentaje_anticipo'], $despues['valor_inicial'])
+            ?? BigDecimal::zero();
+        if ($pactado->isLessThan($pagado)) {
+            throw ValidationException::withMessages([$campos[0] => sprintf(self::ANTICIPO_POR_DEBAJO, $this->pesos($pagado))]);
+        }
     }
 
     private function bloquear(Contrato $contrato): Contrato

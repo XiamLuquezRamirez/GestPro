@@ -875,7 +875,7 @@ class InformesSupervisionApiTest extends TestCase
         $this->crear($c, ['archivo' => $this->pdf()]);
 
         $this->como()->postJson('/GestPro/eliminarContrato', ['id' => $c->id])->assertUnprocessable()
-            ->assertJsonPath('mensaje', 'Este contrato tiene actas, actividades, modificaciones o informes: anúlalo en vez de eliminarlo.');
+            ->assertJsonPath('mensaje', 'Este contrato tiene actas, actividades, modificaciones, informes o pagos: anúlalo en vez de eliminarlo.');
 
         $this->assertNotNull(Contrato::find($c->id));
         $this->assertSame(1, InformeSupervision::count());

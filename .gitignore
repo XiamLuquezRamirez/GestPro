@@ -4,6 +4,7 @@
 /public/hot
 /public/storage
 /public/informes_supervision/
+/public/pagos_contratos/
 /storage/*.key
 /storage/pail
 /vendor

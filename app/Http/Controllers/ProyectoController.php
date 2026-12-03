@@ -7,6 +7,7 @@ use App\Models\ModificacionContrato;
 use App\Models\Proyecto;
 use App\Services\Contratacion\ContratosService;
 use App\Services\Contratacion\ExpedientesContratacion;
+use App\Services\Contratacion\PagosContrato;
 use App\Services\Contratacion\ProcesosContratacion;
 use App\Services\Contratacion\SuspensionContratos;
 use App\Services\Financiacion\FuentesProyecto;
@@ -121,6 +122,9 @@ class ProyectoController extends Controller
         app(ContratosService::class)->agregarAvisoSuspension($todos);
         // Fase 7C: días sin informe de supervisión (una consulta).
         app(ContratosService::class)->agregarAvisoInforme($todos);
+        // Fase 8A: lo pagado de cada contrato y de cada acta (una consulta para cada cosa).
+        app(ContratosService::class)->agregarPagado($todos);
+        PagosContrato::agregarPagadoActas($todos);
 
         return response()->json($proyectos);
     }
@@ -956,20 +960,35 @@ class ProyectoController extends Controller
     {
         try {
             $actaId = $request->input('id');
-            $acta = DB::table('avance_financiero')->where('id', $actaId)->first();
+            // Con el acta bloqueada: un pago que se registre a la vez espera y luego no la encuentra,
+            // o termina antes y aquí se cuenta (fase 8A: un acta con pagos no se elimina).
+            $resultado = DB::transaction(function () use ($actaId) {
+                $acta = DB::table('avance_financiero')->where('id', $actaId)->lockForUpdate()->first();
+                if (!$acta) {
+                    return 'no_existe';
+                }
+                if (DB::table('pagos_contrato')->where('acta_id', $acta->id)->exists()) {
+                    return 'con_pagos';
+                }
+                DB::table('avance_financiero')->where('id', $acta->id)->delete();
 
-            if (!$acta) {
+                return $acta;
+            });
+
+            if ($resultado === 'no_existe') {
                 return response()->json(['success' => false, 'mensaje' => 'Acta no encontrada'], 404);
             }
+            if ($resultado === 'con_pagos') {
+                return response()->json(['success' => false, 'mensaje' => 'El acta tiene pagos registrados: elimínalos primero.'], 422);
+            }
 
-            if ($acta->anexo) {
-                $rutaCompleta = public_path($acta->anexo);
+            // El archivo, solo cuando la fila ya no está.
+            if ($resultado->anexo) {
+                $rutaCompleta = public_path($resultado->anexo);
                 if (file_exists($rutaCompleta)) {
                     unlink($rutaCompleta);
                 }
             }
-
-            DB::table('avance_financiero')->where('id', $actaId)->delete();
 
             return response()->json(['success' => true, 'mensaje' => 'Acta eliminada correctamente']);
         } catch (\Exception $e) {
@@ -1181,6 +1200,7 @@ class ProyectoController extends Controller
         app(ContratosService::class)->agregarAvisoCierre($contratos);
         app(ContratosService::class)->agregarAvisoSuspension($contratos);
         app(ContratosService::class)->agregarAvisoInforme($contratos);
+        app(ContratosService::class)->agregarPagado($contratos);
         app(ContratosService::class)->agregarDetalle($contratos);
 
         return response()->json($contratos);

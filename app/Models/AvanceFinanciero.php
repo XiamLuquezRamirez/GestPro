@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class AvanceFinanciero extends Model
 {
@@ -26,5 +27,11 @@ class AvanceFinanciero extends Model
     public function contrato(): BelongsTo
     {
         return $this->belongsTo(Contrato::class, 'contrato_id');
+    }
+
+    /** Fase 8A: los pagos de esta acta. */
+    public function pagos(): HasMany
+    {
+        return $this->hasMany(PagoContrato::class, 'acta_id');
     }
 }
